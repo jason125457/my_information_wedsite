@@ -13,7 +13,10 @@ const navigation: NavItem[] = [
   { href: "/history", label: "歷史" },
 ];
 
-const privateNavigation: NavItem[] = [{ href: "/settings", label: "設定" }];
+const privateNavigation: NavItem[] = [
+  { href: "/library", label: "收藏庫" },
+  { href: "/settings", label: "設定" },
+];
 
 export function AppHeader({ email }: { email?: string }) {
   return (

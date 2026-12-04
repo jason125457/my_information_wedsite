@@ -13,13 +13,19 @@
       // Self-reference binding used by OpenNext; must match "name" above.
       "binding": "WORKER_SELF_REFERENCE",
       "service": "personal-feed"
+    },
+    {
+      // Starts the collection-library `collect` job (see lib/library/dispatch.ts).
+      // The GitHub token stays in the scheduler Worker; it accepts only "collect".
+      "binding": "SCHEDULER",
+      "service": "personal-feed-scheduler"
     }
   ],
   "routes": [
     { "pattern": "feed.shuns.site", "custom_domain": true }
   ],
   // Non-secret runtime values. Secrets (SUPABASE_SERVICE_ROLE_KEY,
-  // ALLOWED_EMAIL) are set with `wrangler secret put` and never committed.
+  // ALLOWED_EMAIL, INBOX_TOKEN) are set with `wrangler secret put` and never committed.
   // NEXT_PUBLIC_* values are inlined at build time from the build environment.
   "vars": {
     "APP_URL": "https://feed.shuns.site"

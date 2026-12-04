@@ -1,0 +1,153 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Archive, ArchiveRestore, ArrowUpRight, ChevronDown } from "lucide-react";
+
+import { markLibraryItemRead, setLibraryItemArchived } from "@/app/actions/library";
+import { buttonVariants } from "@/components/ui/button";
+import type { LibraryItem } from "@/lib/library/search";
+import { formatLabels, platformLabels, statusLabels, topicLabels } from "@/lib/library/taxonomy";
+import { cn } from "@/lib/utils";
+
+const reasonLabels: Record<string, string> = {
+  metadata_only: "只讀到頁面簡介，摘要可能不完整。",
+  video_not_summarized: "影片內容不做摘要，之後可補上文字。",
+  login_required: "這個平台要登入才看得到，之後可補上文字。",
+  not_found: "原文已不存在。",
+  blocked_host: "這個網址無法讀取。",
+  no_readable_text: "頁面沒有可讀的文字，之後可補上文字。",
+  http_error: "網站拒絕讀取，之後可補上文字。",
+  not_html: "不是網頁（可能是檔案），之後可補上文字。",
+  network_error: "連線失敗，之後可補上文字。",
+  max_attempts: "多次整理失敗。",
+};
+
+const dateFormat = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "numeric", day: "numeric" });
+
+export function LibraryCard({ item }: { item: LibraryItem }) {
+  const [readAt, setReadAt] = useState(item.readAt);
+  const [archived, setArchived] = useState(item.isArchived);
+  const [expanded, setExpanded] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const isReady = item.status === "ready";
+  const reason = item.statusReason ? reasonLabels[item.statusReason] : null;
+  const hasDetails = item.keyPoints.length > 0 || item.commentHighlights.length > 0;
+
+  function onOpen() {
+    if (readAt) return;
+    setReadAt(new Date().toISOString());
+    startTransition(async () => {
+      const result = await markLibraryItemRead(item.id);
+      if (!result.ok) setMessage(result.message ?? "無法標記已讀。");
+    });
+  }
+
+  function onToggleArchive() {
+    const next = !archived;
+    setArchived(next);
+    startTransition(async () => {
+      const result = await setLibraryItemArchived(item.id, next);
+      if (!result.ok) {
+        setArchived(!next);
+        setMessage(result.message ?? "無法儲存。");
+      }
+    });
+  }
+
+  return (
+    <article
+      className={cn(
+        "flex flex-col gap-2.5 rounded-2xl border bg-[var(--surface)] px-5 pt-4 pb-3",
+        readAt || archived ? "border-[var(--line)] opacity-70" : "border-[var(--line)]",
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+        {item.topic ? (
+          <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[var(--accent)]">{topicLabels[item.topic]}</span>
+        ) : null}
+        {item.format ? (
+          <span className="rounded-full border border-[var(--line)] px-2.5 py-1 text-[var(--muted)]">{formatLabels[item.format]}</span>
+        ) : null}
+        {!isReady ? (
+          <span className="rounded-full border border-[var(--line-strong)] px-2.5 py-1 text-[var(--ink-soft)]">{statusLabels[item.status]}</span>
+        ) : null}
+      </div>
+
+      <h3 className="font-serif text-[19px] leading-[1.42] font-bold text-[var(--ink)] [overflow-wrap:anywhere]">
+        <a href={item.url} target="_blank" rel="noreferrer" onClick={onOpen} className="decoration-[var(--line-strong)] underline-offset-4 hover:underline">
+          {item.title ?? item.url}
+        </a>
+      </h3>
+
+      {item.whySaved ? <p className="text-[15px] font-medium text-[var(--ink-soft)]">{item.whySaved}</p> : null}
+      {item.summary ? <p className="text-[15px] leading-[1.7] text-[var(--ink-soft)]">{item.summary}</p> : null}
+      {reason ? <p className="text-[13px] text-[var(--muted)]">{reason}</p> : null}
+      {item.userNote ? <p className="rounded-lg bg-[var(--surface-subtle)] px-3 py-2 text-[13px] text-[var(--ink-soft)]">我的筆記：{item.userNote}</p> : null}
+
+      {hasDetails ? (
+        <div>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+            className="inline-flex min-h-10 items-center gap-1 text-[13px] font-semibold text-[var(--accent)]"
+          >
+            {expanded ? "收合重點" : "看重點"}
+            <ChevronDown aria-hidden="true" size={15} className={cn("transition-transform", expanded && "rotate-180")} />
+          </button>
+          {expanded ? (
+            <div className="mt-1 space-y-3 text-[14px] leading-[1.7] text-[var(--ink-soft)]">
+              {item.keyPoints.length > 0 ? (
+                <ul className="list-disc space-y-1 pl-5">
+                  {item.keyPoints.map((point) => <li key={point}>{point}</li>)}
+                </ul>
+              ) : null}
+              {item.commentHighlights.length > 0 ? (
+                <div>
+                  <p className="text-xs font-semibold tracking-[0.08em] text-[var(--muted)]">留言精華</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5">
+                    {item.commentHighlights.map((point) => <li key={point}>{point}</li>)}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <p className="text-[13px] text-[var(--muted)]">
+        {[platformLabels[item.platform], item.author, item.postedAt ? `發文 ${dateFormat.format(new Date(item.postedAt))}` : null, `收藏 ${dateFormat.format(new Date(item.createdAt))}`]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {item.tags.length > 0 ? (
+        <p className="text-[13px] text-[var(--muted)]">{item.tags.map((tag) => `#${tag}`).join(" ")}</p>
+      ) : null}
+
+      <div className="mt-auto flex items-center gap-1 border-t border-[var(--line)] pt-3">
+        <a
+          href={item.url}
+          target="_blank"
+          rel="noreferrer"
+          onClick={onOpen}
+          className={cn(buttonVariants({ variant: "primary", size: "sm" }), "mr-auto h-10")}
+        >
+          查看原文
+          <ArrowUpRight aria-hidden="true" size={15} />
+        </a>
+        <button
+          type="button"
+          onClick={onToggleArchive}
+          disabled={isPending}
+          aria-label={archived ? "移出封存" : "封存"}
+          title={archived ? "移出封存" : "封存"}
+          className="grid size-10 place-items-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] disabled:opacity-45"
+        >
+          {archived ? <ArchiveRestore aria-hidden="true" size={18} /> : <Archive aria-hidden="true" size={18} />}
+        </button>
+      </div>
+      {message ? <p role="status" className="text-[13px] text-[var(--danger)]">{message}</p> : null}
+    </article>
+  );
+}

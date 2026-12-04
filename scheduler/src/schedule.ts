@@ -1,8 +1,13 @@
-export type Job = "ingest" | "digest" | "weekly";
+export type Job = "ingest" | "digest" | "weekly" | "collect";
+
+/** Jobs the web app may request through the service binding (spec: collection library). */
+export const requestableJobs: readonly Job[] = ["collect"];
 
 /**
  * Which GitHub Actions jobs to start for an hourly cron tick (times in UTC).
- * - every even hour: ingest (Taipei 00:23, 02:23, … 22:23)
+ * - every even hour: ingest (Taipei 00:23, 02:23, … 22:23), then collect, which
+ *   retries collection-library links whose immediate dispatch failed (it runs
+ *   in its own concurrency group, so it does not wait for ingest)
  * - 14:xx UTC (22:xx Taipei): ingest, then the Daily Digest, so the digest
  *   sees the latest stories (the workflow's concurrency group runs them in order)
  * - Sunday 13:xx UTC (21:xx Taipei): the weekly review
@@ -10,7 +15,7 @@ export type Job = "ingest" | "digest" | "weekly";
 export function jobsFor(time: Date): Job[] {
   const hour = time.getUTCHours();
   const jobs: Job[] = [];
-  if (hour % 2 === 0) jobs.push("ingest");
+  if (hour % 2 === 0) jobs.push("ingest", "collect");
   if (hour === 14) jobs.push("digest");
   if (time.getUTCDay() === 0 && hour === 13) jobs.push("weekly");
   return jobs;

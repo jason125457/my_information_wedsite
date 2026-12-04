@@ -60,7 +60,7 @@ GitHub's own `schedule` events proved unreliable (delayed by hours or skipped), 
    npx wrangler secret put GITHUB_TOKEN --config scheduler/wrangler.jsonc
    ```
 
-The Worker has no public route (`workers_dev: false`). Its logs (Cloudflare dashboard → Workers → personal-feed-scheduler → Logs) show each dispatch.
+The Worker has no public route (`workers_dev: false`). The web app reaches it only through the `SCHEDULER` service binding (`wrangler.jsonc`) to start the collection library's `collect` job; its `fetch` handler refuses every other job. Redeploy the scheduler whenever `scheduler/src/` changes — `deploy.yml` only deploys the web app. Its logs (Cloudflare dashboard → Workers → personal-feed-scheduler → Logs) show each dispatch.
 
 ## 4. Cloudflare Workers (web app)
 
@@ -90,12 +90,37 @@ After the first deploy, open the Worker's **Settings → Variables and Secrets**
 | `APP_URL` | Text, e.g. `https://feed.example.com` |
 | `ALLOWED_EMAIL` | Text |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret |
+| `INBOX_TOKEN` | Secret (collection library, see §5) |
 
 Then **Settings → Domains & Routes → Add → Custom domain** with a hostname on your Cloudflare-managed domain.
 
 To deploy from your own machine instead: `npx wrangler login`, then `npm run deploy` (needs `.env.local` with the `NEXT_PUBLIC_*` values for the build).
 
-## 5. Verify
+## 5. Collection library (iPhone Shortcut)
+
+One-time setup. Order matters, because `deploy.yml` deploys `main` as soon as it is merged:
+
+1. **Before merging**, apply the migration: `npx supabase db push` (only adds `collection_items`; the current site ignores it). Otherwise `/library` fails until it exists.
+2. **Before or after merging**, create a long random token on your own machine and store it as a Worker secret (wrangler prompts for the value, so it never appears in a file or chat). Until it is set, `/api/inbox` answers 503.
+
+   ```powershell
+   npx wrangler secret put INBOX_TOKEN
+   ```
+
+   Optional: `INBOX_DAILY_LIMIT` as a Text variable (default 60).
+3. Merge: `deploy.yml` deploys the web app.
+4. **After merging**, redeploy the scheduler from `main`: `npx wrangler deploy --config scheduler/wrangler.jsonc`. Not earlier: the new scheduler dispatches `job: collect`, which only exists in `main`'s `jobs.yml` after the merge. Until then the web app's immediate dispatch gets a 404 from the old scheduler and the link simply waits.
+
+The Shortcut (Shortcuts app on iPhone):
+
+1. New shortcut named 「存到收藏庫」. In its details, turn on **Show in Share Sheet** and accept **URLs** and **Text**.
+2. Add **Get Contents of URL**: URL `https://feed.shuns.site/api/inbox`, Method **POST**, Header `Authorization` = `Bearer ` followed by your token, Request Body **JSON** with key `url` = **Shortcut Input**. (Text input works too: the server finds the link inside it.)
+3. Add **Get Dictionary Value** `message` from the result, then **Show Notification** with it (「已存到收藏庫」 or 「已經收藏過了」).
+4. Test: share a blog post from Safari. `/library` shows it as 整理中 right away and as a card about 3–4 minutes later (the `collect` run waits ~90 s to batch shares). Share it again: no duplicate. A Threads link stays 等待讀取 until the reader exists.
+
+Rotating the token: run `wrangler secret put INBOX_TOKEN` again and paste the new value into the Shortcut.
+
+## 6. Verify
 
 1. `/` opens without signing in and shows stories after the first ingestion run.
 2. `/digest` opens without signing in.

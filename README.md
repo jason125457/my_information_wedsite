@@ -99,7 +99,10 @@ With Supabase and `GEMINI_API_KEY` set in `.env.local`:
 ```powershell
 npm run job:ingest
 npm run job:digest
+npm run job:collect
 ```
+
+`job:collect` summarizes links saved to the private collection library (`/library`). To save one locally, set `INBOX_TOKEN` in `.env.local` and POST `{"url": "https://…"}` to `http://localhost:3000/api/inbox` with `Authorization: Bearer <token>`. In local development the immediate dispatch is skipped (no Cloudflare service binding); run `npm run job:collect` by hand.
 
 These are the same scripts GitHub Actions runs on schedule (`.github/workflows/jobs.yml`).
 

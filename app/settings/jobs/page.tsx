@@ -3,6 +3,13 @@ import { requireAuthenticatedUser } from "@/lib/auth/require-user";
 import { loadRecentJobs, loadSourceHealth } from "@/lib/jobs/load";
 import type { SourceHealthIssue } from "@/lib/jobs/source-health";
 
+const jobTypeLabels: Record<string, string> = {
+  ingestion: "Feed refresh",
+  daily_digest: "Daily Digest",
+  weekly_review: "Weekly Review",
+  library_collect: "收藏庫整理",
+};
+
 export const dynamic = "force-dynamic";
 
 const timeFormatter = new Intl.DateTimeFormat("zh-TW", {
@@ -59,7 +66,7 @@ export default async function JobsPage() {
             <article key={job.id} className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-semibold">{job.type === "ingestion" ? "Feed refresh" : job.type === "daily_digest" ? "Daily Digest" : job.type}</h2>
+                  <h2 className="font-semibold">{jobTypeLabels[job.type] ?? job.type}</h2>
                   <p className="mt-1 text-sm text-[var(--muted)]">
                     {timeFormatter.format(new Date(job.startedAt))} · {job.itemsProcessed} 則處理完成
                   </p>
