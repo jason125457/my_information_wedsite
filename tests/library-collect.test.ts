@@ -76,6 +76,8 @@ function item(id: string, overrides: Partial<Row> = {}): Row {
     attempts: 0,
     user_note: null,
     raw_text: null,
+    author: null,
+    posted_at: null,
     ...overrides,
   };
 }
@@ -201,6 +203,21 @@ describe("library collect job", () => {
     expect(ai.calls[0][0]).toMatchObject({ text: "貼文內容", platform: "threads" });
     expect(store.get("t")).toMatchObject({ status: "ready", raw_text: null });
     expect(store.get("waiting")).toMatchObject({ status: "needs_render" });
+  });
+
+  it("keeps the author and post date the render reader stored", async () => {
+    const store = new MemoryCollectStore([
+      item("t", {
+        platform: "threads",
+        status: "needs_render",
+        raw_text: "貼文內容",
+        raw_text_received_at: new Date().toISOString(),
+        author: "someone",
+        posted_at: "2026-09-13T16:00:00.000Z",
+      }),
+    ]);
+    await runCollect({ store, summarizer: summarizer(), fetchPage: async () => page("x") });
+    expect(store.get("t")).toMatchObject({ status: "ready", author: "someone", posted_at: "2026-09-13T16:00:00.000Z" });
   });
 
   it("drops transient page text older than 24 hours", async () => {

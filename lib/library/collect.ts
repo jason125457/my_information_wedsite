@@ -32,6 +32,9 @@ export interface PendingItem {
   attempts: number;
   user_note: string | null;
   raw_text: string | null;
+  /** Already stored values (from the render reader); kept unless the page gives new ones. */
+  author: string | null;
+  posted_at: string | null;
 }
 
 export interface ItemPatch {
@@ -167,8 +170,8 @@ export async function runCollect(deps: CollectDependencies): Promise<CollectOutc
           topic: summary.topic,
           format: summary.format,
           tags: summary.tags,
-          author: entry.author,
-          posted_at: entry.postedAt,
+          author: entry.author ?? entry.item.author,
+          posted_at: entry.postedAt ?? entry.item.posted_at,
           processed_at: now.toISOString(),
           raw_text: null,
           raw_text_received_at: null,

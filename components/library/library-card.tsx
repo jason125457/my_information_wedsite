@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Archive, ArchiveRestore, ArrowUpRight, ChevronDown } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowUpRight, ChevronDown, ClipboardPaste } from "lucide-react";
 
-import { markLibraryItemRead, setLibraryItemArchived } from "@/app/actions/library";
+import { markLibraryItemRead, setLibraryItemArchived, submitLibraryText } from "@/app/actions/library";
 import { buttonVariants } from "@/components/ui/button";
 import type { LibraryItem } from "@/lib/library/search";
 import { formatLabels, platformLabels, statusLabels, topicLabels } from "@/lib/library/taxonomy";
@@ -20,7 +20,14 @@ const reasonLabels: Record<string, string> = {
   not_html: "不是網頁（可能是檔案），之後可補上文字。",
   network_error: "連線失敗，之後可補上文字。",
   max_attempts: "多次整理失敗。",
+  login_wall: "Threads 要求登入才看得到，請貼上內容。",
+  render_failed: "讀取器多次讀取失敗，請貼上內容。",
+  render_error: "讀取器暫時讀不到，稍後會再試。",
+  pasted_text: "已收到你貼的內容，幾分鐘內會整理好。",
+  pasted_text_expired: "貼上的內容逾 24 小時未整理，請再貼一次。",
 };
+
+const MAX_PASTE_CHARS = 20_000;
 
 const dateFormat = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "numeric", day: "numeric" });
 
@@ -30,8 +37,13 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
   const [expanded, setExpanded] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const isReady = item.status === "ready";
-  const reason = item.statusReason ? reasonLabels[item.statusReason] : null;
+  const [status, setStatus] = useState(item.status);
+  const [statusReason, setStatusReason] = useState(item.statusReason);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState("");
+  const isReady = status === "ready";
+  const reason = statusReason ? reasonLabels[statusReason] : null;
+  const canPaste = (status === "needs_content" || status === "needs_render") && statusReason !== "pasted_text";
   const hasDetails = item.keyPoints.length > 0 || item.commentHighlights.length > 0;
 
   function onOpen() {
@@ -40,6 +52,23 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
     startTransition(async () => {
       const result = await markLibraryItemRead(item.id);
       if (!result.ok) setMessage(result.message ?? "無法標記已讀。");
+    });
+  }
+
+  function onSubmitPaste() {
+    const text = pasteText.trim();
+    if (!text) return;
+    setMessage(null);
+    startTransition(async () => {
+      const result = await submitLibraryText(item.id, text);
+      if (!result.ok) {
+        setMessage(result.message ?? "無法儲存。");
+        return;
+      }
+      setStatus("needs_render");
+      setStatusReason("pasted_text");
+      setPasteOpen(false);
+      setPasteText("");
     });
   }
 
@@ -70,7 +99,7 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
           <span className="rounded-full border border-[var(--line)] px-2.5 py-1 text-[var(--muted)]">{formatLabels[item.format]}</span>
         ) : null}
         {!isReady ? (
-          <span className="rounded-full border border-[var(--line-strong)] px-2.5 py-1 text-[var(--ink-soft)]">{statusLabels[item.status]}</span>
+          <span className="rounded-full border border-[var(--line-strong)] px-2.5 py-1 text-[var(--ink-soft)]">{statusLabels[status]}</span>
         ) : null}
       </div>
 
@@ -84,6 +113,47 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
       {item.summary ? <p className="text-[15px] leading-[1.7] text-[var(--ink-soft)]">{item.summary}</p> : null}
       {reason ? <p className="text-[13px] text-[var(--muted)]">{reason}</p> : null}
       {item.userNote ? <p className="rounded-lg bg-[var(--surface-subtle)] px-3 py-2 text-[13px] text-[var(--ink-soft)]">我的筆記：{item.userNote}</p> : null}
+
+      {canPaste ? (
+        <div>
+          <button
+            type="button"
+            aria-expanded={pasteOpen}
+            onClick={() => setPasteOpen((value) => !value)}
+            className="inline-flex min-h-10 items-center gap-1.5 text-[13px] font-semibold text-[var(--accent)]"
+          >
+            <ClipboardPaste aria-hidden="true" size={15} />
+            {pasteOpen ? "取消" : "貼上內容"}
+          </button>
+          {pasteOpen ? (
+            <div className="mt-1 space-y-2">
+              <label className="block text-[13px] font-medium text-[var(--ink-soft)]">
+                把原文（或你想留下的段落、留言）貼在這裡，AI 會用它整理卡片。
+                <textarea
+                  value={pasteText}
+                  onChange={(event) => setPasteText(event.target.value)}
+                  maxLength={MAX_PASTE_CHARS}
+                  rows={6}
+                  className="mt-1.5 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-[15px] leading-[1.6] font-normal text-[var(--ink)]"
+                />
+              </label>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={onSubmitPaste}
+                  disabled={isPending || !pasteText.trim()}
+                  className="h-10 rounded-full bg-[var(--ink)] px-5 text-sm font-medium text-[var(--on-ink)] disabled:opacity-45"
+                >
+                  送出整理
+                </button>
+                <span className="text-xs text-[var(--muted)] tabular-nums">
+                  {pasteText.length.toLocaleString("en-US")} / {MAX_PASTE_CHARS.toLocaleString("en-US")}
+                </span>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {hasDetails ? (
         <div>

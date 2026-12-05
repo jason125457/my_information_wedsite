@@ -520,18 +520,43 @@ GitHub Actions `collect`：等約 90 秒併批 → 安全抓取網頁 → Gemini
 
 - `jobs.yml` 的 concurrency group：`collect` 用 `library-collect`，其他維持 `scheduled-jobs`。GitHub 的 concurrency group 只保留一個 pending run、較新的會取消較舊的 pending run，所以 collect 若共用 group 可能把排在 ingest 後的 digest 取消；獨立 group 也讓短時間內多次分享自然合併成一次執行。
 - **併批**：`npm ci` 與 `sleep 90` 同時進行，醒來才讀資料庫，約 2 分鐘內分享的連結進同一批（一次 Gemini request，最多 8 筆）。
-- 抓取（`lib/library/safe-fetch.ts`）：手動跟隨轉址（最多 5 次），**每一跳**都檢查主機名稱並解析 DNS，所有位址都必須是公開 IP，堵住「公開網址轉址到內網或 metadata」的 SSRF。DNS 檢查與實際連線之間仍有 rebinding 的理論空窗；執行環境是用完即丟的 GitHub runner，風險可接受。抽取沿用 `extractArticleText`（上限 6,000 字），另取 og:title／og:description／author／published_time。
+- 抓取（`lib/library/safe-fetch.ts`）：手動跟隨轉址（最多 5 次），**每一跳**都檢查主機名稱並解析 DNS，所有位址都必須是公開 IP，堵住「公開網址轉址到內網或 metadata」的 SSRF。除私有、link-local（169.254.169.254）等網段外，另封鎖 Azure WireServer `168.63.129.16`：它屬於公網位址，但 GitHub 託管的 runner 跑在 Azure 上、可以連到它。**已知且接受的限制**：`isSafeTarget` 先解析 DNS、`fetch` 連線時再解析一次，兩者之間有 DNS rebinding 的時間差；只會抓使用者自己分享的連結，執行環境是用完即丟的 runner，風險低。抽取沿用 `extractArticleText`（上限 6,000 字），另取 og:title／og:description／author／published_time。
 - 狀態機（`lib/library/collect.ts`）：讀到全文 → 摘要；只有頁面簡介 → 仍摘要，`status_reason = metadata_only`；404／410 → `dead`；其他讀不到 → `needs_content`；摘要不合格（標題無中文、疑似亂碼、缺漏）→ `attempts + 1`，滿 3 次 `failed`；Gemini 每日額度用完 → 不扣次數，留待下次。`raw_text`（讀取器或貼上的文字）摘要後清空，逾 24 小時由 job 清空。
 - 摘要用 `GEMINI_MODEL_QUALITY`、`prompts/collect.ts`、zod schema 驗證。可能與 ingest 同時執行而共用每分鐘額度，429 由既有重試處理。沒有工作時不寫 `job_runs`；有工作時寫入 `job_type = 'library_collect'`，顯示在 `/settings/jobs`。
 
-### Threads 讀取器的政策界線（已決定，讀取器尚未實作）
+### Threads 讀取器端點（P2，2026-12-05）
 
-Threads 的單篇貼文要靠瀏覽器渲染才讀得到。之後若實作讀取器，必須遵守：
+讀取器在使用者的 Debian 主機上執行（另一個 repo），只主動連出來領工作。Feed 這邊提供兩支端點，皆以 `Authorization: Bearer <READER_TOKEN>` 驗證（SHA-256 後固定時間比對）：
+
+- `READER_TOKEN` 與 `INBOX_TOKEN` **是兩支不同的 secret**：讀取器 token 外洩不能塞連結，捷徑 token 外洩不能冒充讀取器。未設定 `READER_TOKEN`，或與 `INBOX_TOKEN` 相同時，兩支端點回 503。
+- `GET /api/inbox/pending?limit=N`（預設 5、上限 10）：`status = needs_render`、`raw_text is null`、`attempts < 3`、平台為 Threads／Facebook／Instagram（與讀取器的允許名單一致），由舊到新。**只回 `id` 與 `url`**，讀取器看不到摘要、筆記或其他欄位。
+- `POST /api/inbox/:id/content`（body ≤ 40 KB）：`{ outcome: ok | login_wall | not_found | error, reason?, text?（≤ 20,000 字）, author?, posted_at?（YYYY-MM-DD，存為台北當天 00:00）}`。只處理目前仍是 `needs_render` 的項目，其餘回 200 `{ignored: true}`。
+
+| outcome | 動作 |
+| --- | --- |
+| `ok` | 只在 `raw_text` 仍為空時寫入 `raw_text`、`raw_text_received_at`；`author`／`posted_at` 原本沒有值才寫；維持 `needs_render` 並請 scheduler 派發 collect |
+| `not_found` | `dead`、`not_found` |
+| `login_wall` | `needs_content`、`login_wall`（請使用者貼文字） |
+| `error` | `attempts + 1`、`status_reason = reason ?? render_error`；滿 3 次改 `needs_content`、`render_failed` |
+
+- 每次寫入都用 service role，只更新上表的欄位，並以「`status = needs_render`」（`ok` 另加 `raw_text is null`，`error` 另加原本的 `attempts`）為條件，所以重送 `ok`／`not_found`／`login_wall` 是 no-op、也不會改到已 `ready` 的項目。`error` 是例外：每回報一次就計一次失敗。authenticated 的權限不變。
+- `text` 不寫進任何 log。讀取器把「主文＋頁面可見的前幾則回覆」一起放在 `text`，`prompts/collect.ts` 要求留言精華只根據實際出現的回覆，沒有就留空。
+- 讀取器不回傳讚數，`like_count` 欄位保留但目前不會有值。
+- collect 成功時，`author`／`posted_at` 只有在頁面提供新值時才覆蓋，否則保留讀取器存的值。
+
+### 貼文字補內容（P2）
+
+`needs_content` 與 `needs_render` 的卡片有「貼上內容」文字框。Server action `submitLibraryText` 驗證登入與 `ALLOWED_EMAIL`、id 為 uuid、文字 1～20,000 字，再以 service role 寫入 `raw_text`、`raw_text_received_at`，狀態設為 `needs_render`、`status_reason = pasted_text`、**`attempts` 歸零**（讀取器失敗 3 次的項目 `attempts = 3`，不歸零 collect 不會撈），然後請 scheduler 派發 collect。只對 owner 自己、且狀態為上述兩種的項目生效。貼上的文字若 24 小時內沒被整理而被清掉，非 Threads／FB／IG 的項目會退回 `needs_content`（`pasted_text_expired`），不會被交給讀取器。
+
+### Threads 讀取器的政策界線（已決定）
+
+Threads 的單篇貼文要靠瀏覽器渲染才讀得到。讀取器必須遵守：
 
 - **只讀登出狀態下公開可見的內容**；不登入、不帶 cookie、不保存 session。
 - 頁面出現登入牆就回報 `login_wall` 並停止該筆，不嘗試繞過；不規避 anti-bot、速率限制或其他存取限制。
 - 低頻率：兩篇之間間隔數十秒、每日有上限，連續失敗就退避。
 - 只擷取主文與頁面上可見的前幾則留言，交給摘要後即丟棄；留言只保存改寫後的精華，不記暱稱。
-- 讀取器主動對外連線領工作，不開放任何對外埠；使用與 `INBOX_TOKEN` 分開、權限最小的 token。
+- 讀取器主動對外連線領工作，不開放任何對外埠；使用與 `INBOX_TOKEN` 分開、權限最小的 `READER_TOKEN`。
+- 只開啟允許名單網域（Threads、Facebook、Instagram），轉址目標也要在名單內。
 
-目前 Threads、Facebook、Instagram 連結只標 `needs_render`，不會被抓取。
+讀取器上線前，這些連結停在 `needs_render`，使用者可以用「貼上內容」補救。

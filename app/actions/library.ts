@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { isAllowedEmail } from "@/lib/auth/authorization";
+import { requestCollectInBackground } from "@/lib/library/dispatch";
+import { pasteLibraryText } from "@/lib/library/paste";
+import { createPasteStore } from "@/lib/library/paste-store";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export interface LibraryActionResult {
@@ -22,6 +26,33 @@ export async function setLibraryItemArchived(itemId: string, isArchived: boolean
   const parsed = z.boolean().safeParse(isArchived);
   if (!parsed.success) return { ok: false, message: "無效的狀態。" };
   return updateItem(itemId, { is_archived: parsed.data });
+}
+
+/**
+ * Text the owner pastes for a card the job could not read. Written with the
+ * service role (raw_text and status are not granted to authenticated), only
+ * after checking the session and ALLOWED_EMAIL, then summarized by collect.
+ */
+export async function submitLibraryText(itemId: string, text: string): Promise<LibraryActionResult> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user || !isAllowedEmail(data.user.email)) return { ok: false, message: "登入已過期，請重新登入。" };
+
+  try {
+    const result = await pasteLibraryText(createPasteStore(createAdminClient()), {
+      itemId,
+      text,
+      profileId: data.user.id,
+    });
+    if (!result.ok) return result;
+  } catch (error) {
+    console.error("Library paste failed", { error: error instanceof Error ? error.message : String(error) });
+    return { ok: false, message: "無法儲存，請再試一次。" };
+  }
+
+  requestCollectInBackground();
+  revalidatePath("/library");
+  return { ok: true };
 }
 
 /**
