@@ -232,7 +232,7 @@ Topic Weight 影響推薦排序，不代表固定文章配額。
 
 首頁採 Hybrid Design。`For You` 將所有分類依推薦分數混合呈現，上方提供 AI、Cybersecurity、Technology、Finance、World、Music 與 Photography 快速切換。
 
-主要導覽另包含 Daily Digest、Saved、Read Later 與 History。
+主要導覽另包含 Daily Digest、Saved、Read Later 與 History。登入後的順序是：今日、收藏庫、每日精選、收藏、稍後閱讀、歷史、設定；收藏庫放在第二個，手機上不用橫向滑動就看得到。未登入時不顯示收藏庫與設定。
 
 ## 12. Feed Card
 

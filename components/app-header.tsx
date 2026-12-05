@@ -5,18 +5,20 @@ import { signOut } from "@/app/login/actions";
 import { NavLinks, type NavItem } from "@/components/nav-links";
 import { ThemeToggle } from "@/components/theme-toggle";
 
+const today: NavItem = { href: "/", label: "今日" };
+
 const navigation: NavItem[] = [
-  { href: "/", label: "今日" },
   { href: "/digest", label: "每日精選" },
   { href: "/saved", label: "收藏" },
   { href: "/read-later", label: "稍後閱讀" },
   { href: "/history", label: "歷史" },
 ];
 
-const privateNavigation: NavItem[] = [
-  { href: "/library", label: "收藏庫" },
-  { href: "/settings", label: "設定" },
-];
+/** Signed-in order: 今日, 收藏庫, then the feed pages, then 設定. 收藏庫 sits second so it shows without scrolling on a phone. */
+function navigationFor(signedIn: boolean): NavItem[] {
+  if (!signedIn) return [today, ...navigation];
+  return [today, { href: "/library", label: "收藏庫" }, ...navigation, { href: "/settings", label: "設定" }];
+}
 
 export function AppHeader({ email }: { email?: string }) {
   return (
@@ -28,7 +30,7 @@ export function AppHeader({ email }: { email?: string }) {
         </Link>
 
         <nav aria-label="主要導覽" className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto px-1 [scrollbar-width:none] sm:order-2 sm:ml-auto sm:w-auto">
-          <NavLinks items={[...navigation, ...(email ? privateNavigation : [])]} />
+          <NavLinks items={navigationFor(Boolean(email))} />
         </nav>
 
         <div className="order-2 ml-auto flex items-center gap-2 sm:order-3 sm:ml-0">
