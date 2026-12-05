@@ -31,9 +31,10 @@ export interface LibraryItem {
   isArchived: boolean;
 }
 
+/** The first view is the default: what the owner has not opened yet, newest first. */
 export const libraryViews = [
+  { value: "unread", label: "未讀" },
   { value: "all", label: "全部" },
-  { value: "unread", label: "待看" },
   { value: "pending", label: "處理中／需補內容" },
   { value: "archived", label: "已封存" },
 ] as const;
@@ -50,6 +51,7 @@ export interface LibrarySearch {
   show: number;
 }
 
+export const DEFAULT_VIEW: LibraryView = "unread";
 export const PAGE_SIZE = 20;
 const MAX_SHOW = 500;
 
@@ -61,7 +63,7 @@ export function parseLibrarySearch(params: Params): LibrarySearch {
     const raw = params[key];
     return (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
   };
-  const view = libraryViews.some((option) => option.value === value("view")) ? (value("view") as LibraryView) : "all";
+  const view = libraryViews.some((option) => option.value === value("view")) ? (value("view") as LibraryView) : DEFAULT_VIEW;
   const period = savedPeriods.some((option) => option.value === value("period")) ? (value("period") as SavedPeriod) : "all";
   const show = Number(value("show"));
   return {
@@ -78,7 +80,9 @@ export function parseLibrarySearch(params: Params): LibrarySearch {
 const pendingStatuses: LibraryStatus[] = ["queued", "needs_render", "needs_content", "failed", "dead"];
 
 /**
- * Filters the owner's items. Every whitespace-separated keyword must appear in
+ * Filters the owner's items (already newest first). `unread` keeps every item
+ * not opened yet, whatever its status, so a link still being read or waiting
+ * for pasted text stays in sight. Every whitespace-separated keyword must appear in
  * the title, summary, key points, comment highlights, reason, tags, author,
  * note or URL (case-insensitive). Dates filter on when the link was saved.
  */
@@ -89,7 +93,7 @@ export function searchLibrary(items: LibraryItem[], search: LibrarySearch, now =
 
   return items.filter((item) => {
     if (search.view === "archived" ? !item.isArchived : item.isArchived) return false;
-    if (search.view === "unread" && (item.status !== "ready" || item.readAt)) return false;
+    if (search.view === "unread" && item.readAt) return false;
     if (search.view === "pending" && !pendingStatuses.includes(item.status)) return false;
     if (search.topic !== "all" && item.topic !== search.topic) return false;
     if (search.format !== "all" && item.format !== search.format) return false;
@@ -114,11 +118,20 @@ export function searchLibrary(items: LibraryItem[], search: LibrarySearch, now =
   });
 }
 
+/**
+ * The read items that the unread view folds away: same filters, not archived,
+ * already opened. Empty for every other view, which lists read items inline.
+ */
+export function readLibraryMatches(items: LibraryItem[], search: LibrarySearch, now = new Date()): LibraryItem[] {
+  if (search.view !== "unread") return [];
+  return searchLibrary(items, { ...search, view: "all" }, now).filter((item) => item.readAt);
+}
+
 /** Query string for a search, leaving out defaults so links stay short. */
 export function librarySearchHref(search: LibrarySearch, overrides: Partial<LibrarySearch> = {}): string {
   const merged = { ...search, ...overrides };
   const params = new URLSearchParams();
-  if (merged.view !== "all") params.set("view", merged.view);
+  if (merged.view !== DEFAULT_VIEW) params.set("view", merged.view);
   if (merged.query) params.set("q", merged.query);
   if (merged.topic !== "all") params.set("topic", merged.topic);
   if (merged.format !== "all") params.set("format", merged.format);

@@ -3,7 +3,9 @@ import Link from "next/link";
 import { AppHeader } from "@/components/app-header";
 import { LibraryCard } from "@/components/library/library-card";
 import { savedPeriods } from "@/lib/feed/saved-search";
-import { PAGE_SIZE, librarySearchHref, libraryViews, type LibraryItem, type LibrarySearch } from "@/lib/library/search";
+import { ChevronDown } from "lucide-react";
+
+import { DEFAULT_VIEW, PAGE_SIZE, librarySearchHref, libraryViews, type LibraryItem, type LibrarySearch } from "@/lib/library/search";
 import { formatLabels, libraryFormats, libraryPlatforms, libraryTopics, platformLabels, topicLabels } from "@/lib/library/taxonomy";
 import { cn } from "@/lib/utils";
 
@@ -20,14 +22,19 @@ export function LibraryView({
   search,
   totalCount,
   matches,
+  readMatches = [],
 }: {
   email?: string;
   search: LibrarySearch;
   totalCount: number;
   matches: LibraryItem[];
+  /** Read items the unread view folds away below its list. */
+  readMatches?: LibraryItem[];
 }) {
   const visible = matches.slice(0, search.show);
   const remaining = matches.length - visible.length;
+  const readVisible = readMatches.slice(0, PAGE_SIZE);
+  const clearHref = search.view === DEFAULT_VIEW ? "/library" : `/library?view=${search.view}`;
 
   return (
     <>
@@ -56,14 +63,14 @@ export function LibraryView({
         </nav>
 
         <form action="/library" method="get" className="mt-4 grid grid-cols-2 gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 sm:gap-3 sm:p-4 lg:grid-cols-6">
-          {search.view !== "all" ? <input type="hidden" name="view" value={search.view} /> : null}
+          {search.view !== DEFAULT_VIEW ? <input type="hidden" name="view" value={search.view} /> : null}
           <label className={cn(labelClass, "col-span-2")}>
             <span className={labelTextClass}>關鍵字</span>
             <input
               type="search"
               name="q"
               defaultValue={search.query}
-              placeholder="標題、摘要、標籤…"
+              placeholder="標題、摘要、重點、標籤…"
               className={cn(fieldClass, "sm:mt-1.5")}
             />
           </label>
@@ -96,7 +103,7 @@ export function LibraryView({
           </label>
           <div className="col-span-2 flex items-center gap-1 lg:col-span-6">
             <button type="submit" className="h-11 rounded-full bg-[var(--ink)] px-5 text-sm font-medium text-[var(--on-ink)] sm:h-10">篩選</button>
-            <Link href={search.view === "all" ? "/library" : `/library?view=${search.view}`} className="inline-flex min-h-11 items-center px-3 text-sm font-medium text-[var(--muted)] hover:text-[var(--ink)]">
+            <Link href={clearHref} className="inline-flex min-h-11 items-center px-3 text-sm font-medium text-[var(--muted)] hover:text-[var(--ink)]">
               清除條件
             </Link>
             <p className="ml-auto text-sm text-[var(--muted)] tabular-nums">共 {matches.length} 張</p>
@@ -105,7 +112,11 @@ export function LibraryView({
 
         {visible.length === 0 ? (
           <p className="py-16 text-center text-[15px] text-[var(--muted)]">
-            {totalCount === 0 ? "還沒有收藏。在手機上用「存到收藏庫」捷徑分享一個連結試試。" : "沒有符合條件的收藏。"}
+            {totalCount === 0
+              ? "還沒有收藏。在手機上用「存到收藏庫」捷徑分享一個連結試試。"
+              : search.view === "unread" && readMatches.length > 0
+                ? "沒有未讀的收藏，都看過了。"
+                : "沒有符合條件的收藏。"}
           </p>
         ) : (
           <div className="mt-6 grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -123,6 +134,28 @@ export function LibraryView({
               再看 {Math.min(PAGE_SIZE, remaining)} 張
             </Link>
           </div>
+        ) : null}
+
+        {readMatches.length > 0 ? (
+          <details className="group mt-10 border-t border-[var(--line)] pt-2">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-[var(--ink-soft)] [&::-webkit-details-marker]:hidden">
+              已讀 {readMatches.length} 張
+              <ChevronDown aria-hidden="true" size={16} className="transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="mt-4 grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {readVisible.map((item) => <LibraryCard key={item.id} item={item} />)}
+            </div>
+            {readMatches.length > readVisible.length ? (
+              <div className="mt-6 flex justify-center">
+                <Link
+                  href={librarySearchHref(search, { view: "all", show: PAGE_SIZE })}
+                  className="inline-flex h-11 items-center rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-6 text-sm font-medium hover:border-[var(--ink)]"
+                >
+                  在「全部」看其餘 {readMatches.length - readVisible.length} 張已讀
+                </Link>
+              </div>
+            ) : null}
+          </details>
         ) : null}
 
         <footer className="mt-12 flex items-center justify-between border-t border-[var(--line)] py-8 text-[13px] text-[var(--muted)]">

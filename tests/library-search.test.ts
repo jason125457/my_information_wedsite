@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { librarySearchHref, parseLibrarySearch, searchLibrary, type LibraryItem } from "@/lib/library/search";
+import { librarySearchHref, parseLibrarySearch, readLibraryMatches, searchLibrary, type LibraryItem } from "@/lib/library/search";
 
 function item(id: string, overrides: Partial<LibraryItem> = {}): LibraryItem {
   return {
@@ -38,36 +38,47 @@ const now = new Date("2026-12-04T00:00:00Z");
 const ids = (search: Record<string, string>) => searchLibrary(items, parseLibrarySearch(search), now).map((entry) => entry.id);
 
 describe("library search", () => {
-  it("hides archived items unless the archive view is chosen", () => {
-    expect(ids({})).toEqual(["a", "b", "c", "e"]);
-    expect(ids({ view: "archived" })).toEqual(["d"]);
+  it("shows only unread items by default, including ones still being processed", () => {
+    expect(parseLibrarySearch({}).view).toBe("unread");
+    expect(ids({})).toEqual(["a", "c", "e"]);
   });
 
-  it("separates unread cards from items still being processed", () => {
-    expect(ids({ view: "unread" })).toEqual(["a", "e"]);
+  it("folds read items away in the unread view only", () => {
+    const read = (search: Record<string, string>) => readLibraryMatches(items, parseLibrarySearch(search), now).map((entry) => entry.id);
+    expect(read({})).toEqual(["b"]);
+    expect(read({ topic: "ai_productivity" })).toEqual([]);
+    expect(read({ view: "all" })).toEqual([]);
+  });
+
+  it("hides archived items unless the archive view is chosen", () => {
+    expect(ids({ view: "all" })).toEqual(["a", "b", "c", "e"]);
+    expect(ids({ view: "archived" })).toEqual(["d"]);
     expect(ids({ view: "pending" })).toEqual(["c"]);
   });
 
   it("filters by topic, format, platform and saved date", () => {
-    expect(ids({ topic: "travel_food" })).toEqual(["b"]);
-    expect(ids({ format: "recommendation_list" })).toEqual(["b"]);
+    expect(ids({ view: "all", topic: "travel_food" })).toEqual(["b"]);
+    expect(ids({ view: "all", format: "recommendation_list" })).toEqual(["b"]);
     expect(ids({ platform: "threads" })).toEqual(["c"]);
-    expect(ids({ period: "30d" })).toEqual(["a", "b", "c"]);
+    expect(ids({ view: "all", period: "30d" })).toEqual(["a", "b", "c"]);
   });
 
-  it("matches every keyword across tags, summary and comment highlights", () => {
+  it("matches every keyword across title, summary, key points, tags and comment highlights", () => {
+    const withPoints = [...items, item("f", { keyPoints: ["先寫腳本再排程"] })];
+    expect(searchLibrary(withPoints, parseLibrarySearch({ q: "腳本" }), now).map((entry) => entry.id)).toEqual(["f"]);
     expect(ids({ q: "notion 筆記" })).toEqual(["a"]);
     expect(ids({ q: "obsidian" })).toEqual(["e"]);
     expect(ids({ q: "notion obsidian" })).toEqual([]);
   });
 
   it("ignores unknown filter values and caps the page size", () => {
-    expect(parseLibrarySearch({ topic: "nope", view: "x", show: "99999" })).toMatchObject({ topic: "all", view: "all", show: 500 });
+    expect(parseLibrarySearch({ topic: "nope", view: "x", show: "99999" })).toMatchObject({ topic: "all", view: "unread", show: 500 });
   });
 
   it("builds short links without default values", () => {
     const search = parseLibrarySearch({ q: "notion", topic: "investing" });
     expect(librarySearchHref(search)).toBe("/library?q=notion&topic=investing");
     expect(librarySearchHref(parseLibrarySearch({}))).toBe("/library");
+    expect(librarySearchHref(search, { view: "all" })).toBe("/library?view=all&q=notion&topic=investing");
   });
 });
