@@ -1,7 +1,7 @@
 import { LibraryView } from "@/components/library/library-view";
 import { requireAuthenticatedUser } from "@/lib/auth/require-user";
 import { loadLibrary } from "@/lib/library/load";
-import { parseLibrarySearch, searchLibrary } from "@/lib/library/search";
+import { parseLibrarySearch, readLibraryMatches, searchLibrary } from "@/lib/library/search";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   const search = parseLibrarySearch(await searchParams);
   const items = await loadLibrary(supabase);
   const matches = searchLibrary(items, search);
+  const readMatches = readLibraryMatches(items, search);
 
-  return <LibraryView email={user.email} search={search} totalCount={items.length} matches={matches} />;
+  return <LibraryView email={user.email} search={search} totalCount={items.length} matches={matches} readMatches={readMatches} />;
 }
