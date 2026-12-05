@@ -74,7 +74,7 @@ describe("library: SSRF address checks", () => {
   it("classifies IPv4 and IPv6 addresses", () => {
     expect(isPublicIp("8.8.8.8")).toBe(true);
     expect(isPublicIp("2606:4700::1111")).toBe(true);
-    for (const ip of ["0.0.0.0", "10.1.2.3", "100.64.0.1", "172.16.0.1", "172.31.255.255", "192.168.0.1", "127.0.0.1", "169.254.169.254", "224.0.0.1", "::", "::1", "fe80::1", "fc00::1", "::ffff:127.0.0.1", "::ffff:7f00:1"]) {
+    for (const ip of ["0.0.0.0", "10.1.2.3", "100.64.0.1", "172.16.0.1", "172.31.255.255", "192.168.0.1", "127.0.0.1", "169.254.169.254", "168.63.129.16", "::ffff:168.63.129.16", "224.0.0.1", "::", "::1", "fe80::1", "fc00::1", "::ffff:127.0.0.1", "::ffff:7f00:1"]) {
       expect(isPublicIp(ip), ip).toBe(false);
     }
     expect(isPublicIp("172.32.0.1")).toBe(true);
@@ -120,6 +120,20 @@ describe("library: safe page fetch", () => {
     let fetched = false;
     const result = await fetchPublicPage("https://rebind.example.com/", {
       resolve: async () => ["10.0.0.8"],
+      fetchImplementation: async () => {
+        fetched = true;
+        return new Response(html);
+      },
+    });
+    expect(result).toEqual({ ok: false, reason: "blocked_host" });
+    expect(fetched).toBe(false);
+  });
+
+  it("refuses the Azure WireServer address, literal or resolved", async () => {
+    expect(parseSharedUrl("http://168.63.129.16/machine?comp=goalstate").ok).toBe(false);
+    let fetched = false;
+    const result = await fetchPublicPage("https://wire.example.com/", {
+      resolve: async () => ["168.63.129.16"],
       fetchImplementation: async () => {
         fetched = true;
         return new Response(html);

@@ -41,6 +41,9 @@ function isPublicIpv4(ip: string): boolean {
   if (a === 0 || a === 10 || a === 127) return false;
   if (a === 100 && b >= 64 && b <= 127) return false; // carrier-grade NAT
   if (a === 169 && b === 254) return false; // link-local, cloud metadata
+  // Azure WireServer: publicly numbered but reachable from GitHub-hosted
+  // runners (which run on Azure), where it serves VM configuration.
+  if (ip === "168.63.129.16") return false;
   if (a === 172 && b >= 16 && b <= 31) return false;
   if (a === 192 && b === 168) return false;
   if (a === 192 && b === 0 && (parts[2] === 0 || parts[2] === 2)) return false;

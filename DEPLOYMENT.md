@@ -91,6 +91,7 @@ After the first deploy, open the Worker's **Settings → Variables and Secrets**
 | `ALLOWED_EMAIL` | Text |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret |
 | `INBOX_TOKEN` | Secret (collection library, see §5) |
+| `READER_TOKEN` | Secret (Threads reader, see §5; not the same value as `INBOX_TOKEN`) |
 
 Then **Settings → Domains & Routes → Add → Custom domain** with a hostname on your Cloudflare-managed domain.
 
@@ -119,6 +120,19 @@ The Shortcut (Shortcuts app on iPhone):
 4. Test: share a blog post from Safari. `/library` shows it as 整理中 right away and as a card about 3–4 minutes later (the `collect` run waits ~90 s to batch shares). Share it again: no duplicate. A Threads link stays 等待讀取 until the reader exists.
 
 Rotating the token: run `wrangler secret put INBOX_TOKEN` again and paste the new value into the Shortcut.
+
+### Threads render reader (P2)
+
+The reader runs on your own Debian host (separate repository) and only calls out to `GET /api/inbox/pending` and `POST /api/inbox/:id/content`.
+
+1. Create another long random token, **different from `INBOX_TOKEN`** (the endpoints answer 503 when they match or when it is missing), and store it yourself:
+
+   ```powershell
+   npx wrangler secret put READER_TOKEN
+   ```
+
+2. On the reader host, put the same value in `/etc/threads-reader.env` (root, mode 600) yourself, run the reader once by hand, then enable its timer.
+3. Check: a Threads link shared from the phone becomes a card with comment highlights a few minutes after the reader's next run.
 
 ## 6. Verify
 
