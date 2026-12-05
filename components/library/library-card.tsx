@@ -87,7 +87,7 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
   return (
     <article
       className={cn(
-        "flex flex-col gap-2.5 rounded-2xl border bg-[var(--surface)] px-5 pt-4 pb-3",
+        "flex min-w-0 flex-col gap-3 rounded-2xl border bg-[var(--surface)] px-4 pt-4 pb-2 [overflow-wrap:anywhere] sm:px-5 sm:pb-3",
         readAt || archived ? "border-[var(--line)] opacity-70" : "border-[var(--line)]",
       )}
     >
@@ -103,16 +103,16 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
         ) : null}
       </div>
 
-      <h3 className="font-serif text-[19px] leading-[1.42] font-bold text-[var(--ink)] [overflow-wrap:anywhere]">
+      <h3 className="font-serif text-[19px] leading-[1.42] font-bold text-[var(--ink)]">
         <a href={item.url} target="_blank" rel="noreferrer" onClick={onOpen} className="decoration-[var(--line-strong)] underline-offset-4 hover:underline">
           {item.title ?? item.url}
         </a>
       </h3>
 
-      {item.whySaved ? <p className="text-[15px] font-medium text-[var(--ink-soft)]">{item.whySaved}</p> : null}
+      {item.whySaved ? <p className="text-[15px] leading-[1.6] font-medium text-[var(--ink)]">{item.whySaved}</p> : null}
       {item.summary ? <p className="text-[15px] leading-[1.7] text-[var(--ink-soft)]">{item.summary}</p> : null}
       {reason ? <p className="text-[13px] text-[var(--muted)]">{reason}</p> : null}
-      {item.userNote ? <p className="rounded-lg bg-[var(--surface-subtle)] px-3 py-2 text-[13px] text-[var(--ink-soft)]">我的筆記：{item.userNote}</p> : null}
+      {item.userNote ? <p className="rounded-lg bg-[var(--surface-subtle)] px-3 py-2 text-[14px] leading-[1.6] text-[var(--ink-soft)]">我的筆記：{item.userNote}</p> : null}
 
       {canPaste ? (
         <div>
@@ -120,7 +120,7 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
             type="button"
             aria-expanded={pasteOpen}
             onClick={() => setPasteOpen((value) => !value)}
-            className="inline-flex min-h-10 items-center gap-1.5 text-[13px] font-semibold text-[var(--accent)]"
+            className="-ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-semibold text-[var(--accent)]"
           >
             <ClipboardPaste aria-hidden="true" size={15} />
             {pasteOpen ? "取消" : "貼上內容"}
@@ -134,7 +134,7 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
                   onChange={(event) => setPasteText(event.target.value)}
                   maxLength={MAX_PASTE_CHARS}
                   rows={6}
-                  className="mt-1.5 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-[15px] leading-[1.6] font-normal text-[var(--ink)]"
+                  className="mt-1.5 block min-h-32 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-base leading-[1.6] font-normal text-[var(--ink)] sm:text-[15px]"
                 />
               </label>
               <div className="flex items-center gap-3">
@@ -142,7 +142,7 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
                   type="button"
                   onClick={onSubmitPaste}
                   disabled={isPending || !pasteText.trim()}
-                  className="h-10 rounded-full bg-[var(--ink)] px-5 text-sm font-medium text-[var(--on-ink)] disabled:opacity-45"
+                  className="h-11 rounded-full bg-[var(--ink)] px-5 text-sm font-medium text-[var(--on-ink)] disabled:opacity-45"
                 >
                   送出整理
                 </button>
@@ -161,22 +161,25 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded((value) => !value)}
-            className="inline-flex min-h-10 items-center gap-1 text-[13px] font-semibold text-[var(--accent)]"
+            className="-ml-1 inline-flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-[var(--accent)]"
           >
             {expanded ? "收合重點" : "看重點"}
             <ChevronDown aria-hidden="true" size={15} className={cn("transition-transform", expanded && "rotate-180")} />
           </button>
           {expanded ? (
-            <div className="mt-1 space-y-3 text-[14px] leading-[1.7] text-[var(--ink-soft)]">
+            <div className="mt-1 space-y-4 text-[15px] leading-[1.7] text-[var(--ink-soft)]">
               {item.keyPoints.length > 0 ? (
-                <ul className="list-disc space-y-1 pl-5">
-                  {item.keyPoints.map((point) => <li key={point}>{point}</li>)}
-                </ul>
+                <div>
+                  <p className="text-xs font-semibold tracking-[0.08em] text-[var(--muted)]">重點</p>
+                  <ul className="mt-1 list-disc space-y-1.5 pl-5">
+                    {item.keyPoints.map((point) => <li key={point}>{point}</li>)}
+                  </ul>
+                </div>
               ) : null}
               {item.commentHighlights.length > 0 ? (
-                <div>
+                <div className="border-l-2 border-[var(--line-strong)] pl-3">
                   <p className="text-xs font-semibold tracking-[0.08em] text-[var(--muted)]">留言精華</p>
-                  <ul className="mt-1 list-disc space-y-1 pl-5">
+                  <ul className="mt-1 list-disc space-y-1.5 pl-5">
                     {item.commentHighlights.map((point) => <li key={point}>{point}</li>)}
                   </ul>
                 </div>
@@ -192,7 +195,11 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
           .join(" · ")}
       </p>
       {item.tags.length > 0 ? (
-        <p className="text-[13px] text-[var(--muted)]">{item.tags.map((tag) => `#${tag}`).join(" ")}</p>
+        <ul aria-label="標籤" className="flex flex-wrap gap-1.5">
+          {item.tags.map((tag) => (
+            <li key={tag} className="max-w-full rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 text-[12px] text-[var(--ink-soft)]">#{tag}</li>
+          ))}
+        </ul>
       ) : null}
 
       <div className="mt-auto flex items-center gap-1 border-t border-[var(--line)] pt-3">
@@ -201,7 +208,7 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
           target="_blank"
           rel="noreferrer"
           onClick={onOpen}
-          className={cn(buttonVariants({ variant: "primary", size: "sm" }), "mr-auto h-10")}
+          className={cn(buttonVariants({ variant: "primary", size: "sm" }), "mr-auto h-11 px-5")}
         >
           查看原文
           <ArrowUpRight aria-hidden="true" size={15} />
@@ -212,7 +219,7 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
           disabled={isPending}
           aria-label={archived ? "移出封存" : "封存"}
           title={archived ? "移出封存" : "封存"}
-          className="grid size-10 place-items-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] disabled:opacity-45"
+          className="grid size-11 place-items-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] disabled:opacity-45"
         >
           {archived ? <ArchiveRestore aria-hidden="true" size={18} /> : <Archive aria-hidden="true" size={18} />}
         </button>
