@@ -14,13 +14,16 @@ on:
       job:
         description: Job to run
         type: choice
-        options: [ingest, digest, weekly]
+        options: [ingest, digest, weekly, collect]
         default: ingest
 
 # Runs queue instead of overlapping, so a digest dispatched right after an
-# ingest waits for it and sees its stories.
+# ingest waits for it and sees its stories. A group keeps at most one pending
+# run and a newer one replaces it, so the collection-library `collect` job
+# (dispatched on every shared link) has its own group: it must never displace
+# a pending digest, and bursts of shares collapse into one pending run.
 concurrency:
-  group: scheduled-jobs
+  group: ${{ inputs.job == 'collect' && 'library-collect' || 'scheduled-jobs' }}
   cancel-in-progress: false
 
 permissions:
@@ -47,7 +50,20 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - name: Install dependencies
+        if: inputs.job != 'collect'
+        run: npm ci
+
+      # Links shared within about two minutes are summarized in one batch
+      # (one Gemini request): the run waits while installing, then reads
+      # everything queued by then.
+      - name: Install dependencies and wait for more shared links
+        if: inputs.job == 'collect'
+        run: |
+          npm ci &
+          install=$!
+          sleep 90
+          wait "$install"
 
       - name: Ingest sources
         if: inputs.job == 'ingest'
@@ -56,6 +72,10 @@ jobs:
       - name: Generate Daily Digest
         if: inputs.job == 'digest'
         run: npm run job:digest
+
+      - name: Summarize collection library links
+        if: inputs.job == 'collect'
+        run: npm run job:collect
 
       - name: Generate weekly review
         if: inputs.job == 'weekly'

@@ -1,7 +1,7 @@
 # Personal Feed — Product Specification
 
 > Status: MVP draft
-> Last updated: 2026-09-11
+> Last updated: 2026-12-04
 > Product mode: Single user
 
 ## 1. Product Vision
@@ -331,10 +331,25 @@ MVP 採 Single User Mode。Feed 與 Daily Digest 不強制登入；Save、Read L
 
 ## 25. Out of Scope for MVP
 
-- Threads、Instagram、TikTok、X 整合
+- Threads、Instagram、TikTok、X 整合（指 collector 自動追蹤這些平台；使用者自己分享進收藏庫的單篇連結不在此限，見 §26）
 - 多人帳號、團隊與社交功能
 - AI Semantic Search、收藏內容 RAG、AI Q&A
 - LINE conversational chatbot
 - 自動交易與投資建議
 - 即時 CVE Alert
 - Native iOS／Android App
+
+## 26. 私人收藏庫（2026-12-04 決策）
+
+使用者在 iPhone 用分享選單把一個連結送進 Personal Feed，AI 讀過後整理成卡片，放在 `/library`。這是**使用者自己挑選的單篇連結**，不是 collector 自動抓取，因此與 §25「不整合 Threads／IG／X」不衝突：系統不追蹤這些平台的帳號或動態，只處理使用者主動分享的那一篇。
+
+- **全部私人**：只有登入的使用者看得到，Feed 與 Daily Digest 的匿名唯讀不適用。日後若要公開，另做由使用者手動挑選的「公開精選」頁，不改收藏庫的私人設定。
+- **與「收藏」分開**：`/saved` 是從 Feed 精選裡存下的 Story；收藏庫是使用者自己丟進來的連結。兩者不共用資料表與主題。
+- **主題（單選）**：依使用者實際收藏的內容分類——AI 與生產力、投資理財、資訊技術與考證、心理與自我成長、書與電影、音樂與吉他、旅遊與美食、購物與生活。與 Feed 的七個主題各自獨立。
+- **形式（單選）**：提問徵集串、清單／檢查表、工具教學、推薦片單歌單、影片／Reel、官方文件／課程、互動小工具、其他。
+- **卡片**：中文標題、一句「為什麼值得存」、3～5 句摘要、重點、留言精華、平台／作者／發文日期、主題與形式標籤、查看原文。留言精華是**改寫後的摘要**，不記暱稱、不逐字轉貼。
+- **狀態**：已整理、整理中、等待讀取（Threads／Facebook／Instagram，等之後的讀取器）、需補內容（讀不到或需登入，例如 X、小紅書；YouTube 影片也先放這裡，不只憑標題編造摘要）、失效（原文已不存在）、整理失敗。
+- **摘要時機**：分享後即時觸發，但等約 2 分鐘把這段時間內分享的連結合成一批；失敗由下一次排程補做。
+- **篩選**：關鍵字、主題、形式、平台、收藏時間；分頁籤「全部／待看／處理中與需補內容／已封存」。不做無限捲動，用「再看 N 張」。Semantic Search 與 AI 問答仍延後到 V2。
+- **每日上限**：預設 60 筆，避免捷徑 token 外洩時被灌爆或燒光 AI 額度。
+- 尚未做（後續階段）：Threads 讀取器、貼上文字補內容、匯入舊收藏、隨手翻。

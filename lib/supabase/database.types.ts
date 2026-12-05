@@ -204,6 +204,66 @@ export interface Database {
           metadata?: Json;
         }
       >;
+      collection_items: Table<
+        {
+          id: string;
+          profile_id: string;
+          url: string;
+          canonical_url: string;
+          platform: CollectionPlatform;
+          author: string | null;
+          title: string | null;
+          summary: string | null;
+          key_points: string[];
+          comment_highlights: string[];
+          why_saved: string | null;
+          topic: string | null;
+          format: string | null;
+          tags: string[];
+          status: CollectionStatus;
+          status_reason: string | null;
+          attempts: number;
+          user_note: string | null;
+          raw_text: string | null;
+          raw_text_received_at: string | null;
+          source: CollectionSource;
+          posted_at: string | null;
+          like_count: number | null;
+          created_at: string;
+          processed_at: string | null;
+          read_at: string | null;
+          is_archived: boolean;
+        },
+        {
+          id?: string;
+          profile_id: string;
+          url: string;
+          canonical_url: string;
+          platform?: CollectionPlatform;
+          author?: string | null;
+          title?: string | null;
+          summary?: string | null;
+          key_points?: string[];
+          comment_highlights?: string[];
+          why_saved?: string | null;
+          topic?: string | null;
+          format?: string | null;
+          tags?: string[];
+          status?: CollectionStatus;
+          status_reason?: string | null;
+          attempts?: number;
+          user_note?: string | null;
+          raw_text?: string | null;
+          raw_text_received_at?: string | null;
+          source?: CollectionSource;
+          posted_at?: string | null;
+          like_count?: number | null;
+          created_at?: string;
+          processed_at?: string | null;
+          read_at?: string | null;
+          is_archived?: boolean;
+        }
+      >;
     };
     Views: Record<string, never>;
     Functions: {
@@ -226,3 +286,18 @@ type FeedbackReason =
   | "do_not_recommend_type";
 
 type JobStatus = "running" | "succeeded" | "partial" | "failed";
+
+type CollectionPlatform =
+  | "threads"
+  | "facebook"
+  | "instagram"
+  | "youtube"
+  | "github"
+  | "x"
+  | "xhs"
+  | "web"
+  | "other";
+
+type CollectionStatus = "queued" | "needs_render" | "needs_content" | "ready" | "dead" | "failed";
+
+type CollectionSource = "shortcut" | "muse" | "import" | "rss" | "manual";

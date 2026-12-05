@@ -127,3 +127,86 @@ begin
 end;
 $$;
 rollback;
+
+-- Private collection library (202612040001_collection_library.sql)
+insert into public.collection_items (id, profile_id, url, canonical_url, status)
+values (
+  '50000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000001',
+  'https://example.com/post',
+  'https://example.com/post',
+  'queued'
+);
+
+begin;
+set local role anon;
+do $$
+begin
+  begin
+    perform count(*) from public.collection_items;
+    raise exception 'anonymous users must not be able to read the collection library';
+  exception
+    when insufficient_privilege then null;
+  end;
+end;
+$$;
+rollback;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+select set_config('request.jwt.claims', '{"email":"other@example.com"}', true);
+do $$
+begin
+  if (select count(*) from public.collection_items) <> 0 then
+    raise exception 'an unprovisioned user must not read the owner collection';
+  end if;
+end;
+$$;
+rollback;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
+select set_config('request.jwt.claims', '{"email":"owner@example.com"}', true);
+do $$
+begin
+  if (select count(*) from public.collection_items) <> 1 then
+    raise exception 'the owner must be able to read their collection';
+  end if;
+
+  update public.collection_items set read_at = now(), is_archived = true, user_note = 'note'
+  where id = '50000000-0000-4000-8000-000000000001';
+  if not exists (select 1 from public.collection_items where read_at is not null and is_archived) then
+    raise exception 'the owner must be able to update reading state';
+  end if;
+
+  begin
+    update public.collection_items set summary = 'forged'
+    where id = '50000000-0000-4000-8000-000000000001';
+    raise exception 'the owner must not be able to overwrite AI fields from the client';
+  exception
+    when insufficient_privilege then null;
+  end;
+
+  begin
+    insert into public.collection_items (profile_id, url, canonical_url)
+    values ('20000000-0000-4000-8000-000000000001', 'https://example.com/x', 'https://example.com/x');
+    raise exception 'collection inserts must be server-only';
+  exception
+    when insufficient_privilege then null;
+  end;
+end;
+$$;
+rollback;
+
+begin;
+set local role service_role;
+do $$
+begin
+  if (select count(*) from public.collection_items) <> 1 then
+    raise exception 'service_role must manage the collection library';
+  end if;
+end;
+$$;
+rollback;

@@ -1,7 +1,7 @@
 # Personal Feed — Architecture
 
 > Status: MVP draft
-> Last updated: 2026-09-10
+> Last updated: 2026-12-04
 > Product requirements: [PRODUCT.md](./PRODUCT.md)
 
 ## 1. Architecture Goals
@@ -310,6 +310,10 @@ Feedback 只統計最近 90 天的互動（`story_state.updated_at`），以一�
 - `digest_stories(digest_id, story_id, position)`
 - unique constraint on `(type, date)` for idempotency
 
+### `collection_items`（私人收藏庫，2026-12-04）
+
+見 §21。欄位：`profile_id`、`url`、`canonical_url`（`unique (profile_id, canonical_url)`）、`platform`、`author`、`title`、`summary`、`key_points text[]`、`comment_highlights text[]`、`why_saved`、`topic`／`format`（check constraint，slug 見 `lib/library/taxonomy.ts`）、`tags text[]`、`status`（`queued / needs_render / needs_content / ready / dead / failed`）、`status_reason`、`attempts`、`user_note`、`raw_text`＋`raw_text_received_at`（暫存，摘要後或 24 小時後清空）、`source`、`posted_at`、`like_count`、`created_at`、`processed_at`、`read_at`、`is_archived`。
+
 ### `job_runs`
 
 - `id uuid primary key`
@@ -336,6 +340,8 @@ Ingestion 的 `status` 只看來源結果，不看新增幾則（某輪沒有內
 | `/weekly` | Weekly Review |
 | `/settings` | Topic、通知、來源與 Digest 設定 |
 | `/settings/jobs` | 最近 jobs、處理數與錯誤、來源健康警示 |
+| `/library` | 私人收藏庫（登入才可看） |
+| `POST /api/inbox` | iPhone 捷徑送入連結（Bearer `INBOX_TOKEN`） |
 
 Feed 不使用 infinite scroll，採 Load More 或分頁。
 
@@ -355,8 +361,9 @@ Feed 不使用 infinite scroll，採 Load More 或分頁。
 - `npm run job:ingest`（`scripts/ingest.ts`）
 - `npm run job:digest`（`scripts/digest.ts`）
 - `npm run job:weekly`（`scripts/weekly.ts`）
+- `npm run job:collect`（`scripts/collect.ts`，收藏庫，見 §21）
 
-外部 endpoint：`POST /api/line/webhook`（尚未實作）。所有排程工作必須具備 idempotency。UI 的 read、save、read-later 與 feedback mutation 優先使用 Server Actions；若需要公開 API，再增加對應 Route Handler。
+外部 endpoint：`POST /api/inbox`（收藏庫，見 §21）、`POST /api/line/webhook`（尚未實作）。所有排程工作必須具備 idempotency。UI 的 read、save、read-later 與 feedback mutation 優先使用 Server Actions；若需要公開 API，再增加對應 Route Handler。
 
 ## 13. Scheduling
 
@@ -365,6 +372,7 @@ Feed 不使用 infinite scroll，採 Load More 或分頁。
 | Feed refresh | 每 2 小時（偶數整點 :23） | Cloudflare `23 * * * *`，UTC 偶數小時 |
 | Daily Digest | 每天 22:23（緊接在當次抓取之後） | UTC 14 時 |
 | Weekly Review | 週日 21:23 | 週日 UTC 13 時 |
+| 收藏庫整理 | 分享後即時＋每 2 小時補做 | 隨 Feed refresh 一起派發 |
 
 Daily Digest 流程：過去 24 小時 Stories → 移除 Not Interested → 套用 feedback → deduplicate → rank → 選出約 15～20 則 → 儲存 Digest → 推送 LINE。若只有 11 則達標，就只保存 11 則。
 
@@ -423,6 +431,7 @@ personal-feed/
 │   ├── saved/
 │   ├── read-later/
 │   ├── history/
+│   ├── library/
 │   ├── settings/
 │   ├── topic/
 │   ├── weekly/
@@ -440,6 +449,7 @@ personal-feed/
 │   ├── digest/
 │   ├── feed/
 │   ├── jobs/
+│   ├── library/
 │   ├── line/
 │   ├── pipeline/
 │   ├── ranking/
@@ -471,3 +481,57 @@ personal-feed/
 ## 20. Architecture Principle
 
 若一項功能沒有直接改善 Finding、Filtering、Understanding 或 Saving information，就不應進入 MVP。
+
+## 21. 私人收藏庫（2026-12-04 決策）
+
+產品需求見 PRODUCT.md §26。
+
+```text
+iPhone 分享 ─▶ POST /api/inbox（Bearer INBOX_TOKEN）─▶ collection_items
+                 │ 一般網頁 → queued，並經 service binding 請 scheduler 派發 collect
+                 │ Threads／FB／IG → needs_render（等讀取器，尚未實作）
+                 │ X／小紅書／YouTube → needs_content
+                 ▼
+GitHub Actions `collect`：等約 90 秒併批 → 安全抓取網頁 → Gemini 批次摘要 → ready
+```
+
+### 資料與權限
+
+- 新表 `collection_items`，**不放進 `stories`**，也不共用 `topics`。
+- RLS：只有 `profile_id = auth.uid()` 且 `is_current_profile()` 可讀；**anon 沒有任何 grant 與 policy**（migration 明確 `revoke all ... from anon`，因為 2026-10-22 的 blanket grant 只涵蓋當時的表，而 Supabase 可能加 default privileges）。
+- authenticated 只有 `select` 與欄位層級的 `update (read_at, is_archived, user_note)`；新增與 AI 欄位一律由 service role（`/api/inbox`、collect job）寫入，前端無法改寫摘要或狀態。`tests/database/rls.sql` 驗證以上規則。
+
+### `/api/inbox`
+
+- Route Handler，`Authorization: Bearer <INBOX_TOKEN>`（Worker secret），以 SHA-256 後固定時間比對。未設定 token 回 503。
+- Body `{ "url": "...", "note": "選填" }`，上限 8 KB；也接受夾在文字裡的網址。只收 http(s)、≤ 2,048 字、80／443 埠、不含帳密；拒絕 localhost、`.local`／`.internal` 等本機名稱、無點的主機名，以及私有、loopback、link-local（含 169.254.169.254）、CGNAT、multicast 等 IP。
+- 移除 `utm_*`、`fbclid`、`igsh(id)`、`mibextid`、`xmt`、`si` 等追蹤參數。`canonical_url` 另外統一 `www.`／`m.`、https、`threads.net → threads.com`、`youtu.be`／shorts → `youtube.com/watch?v=`、`twitter.com → x.com`。
+- 重複分享回 200 與既有項目（idempotent，含並行寫入時的 unique 衝突）；每日（台北時間）上限 `INBOX_DAILY_LIMIT`（預設 60）超過回 429。
+- `profile_id` 由 `ALLOWED_EMAIL` 反查（此 endpoint 沒有登入 session）。
+- `middleware.ts` 排除 `/api/inbox`，不為它刷新 Supabase session。
+
+### 觸發摘要：重用 scheduler Worker
+
+- `wrangler.jsonc` 新增 service binding `SCHEDULER → personal-feed-scheduler`。`/api/inbox` 存好 `queued` 項目後以 `ctx.waitUntil` 呼叫 `SCHEDULER.fetch("/dispatch", {job: "collect"})`，捷徑不必等待。
+- **GitHub token 仍只放在 scheduler**，Next.js 不持有任何 GitHub token。scheduler 沒有公開網址（`workers_dev: false`、無 route），只能經 binding 呼叫；即使如此，它的 `fetch` 只接受 `collect`，不能觸發 ingest／digest。
+- 派發失敗只記錄 log。scheduler 每 2 小時派發 ingest 時也一併派發 `collect`，補做漏掉的項目。
+
+### GitHub Actions `collect`
+
+- `jobs.yml` 的 concurrency group：`collect` 用 `library-collect`，其他維持 `scheduled-jobs`。GitHub 的 concurrency group 只保留一個 pending run、較新的會取消較舊的 pending run，所以 collect 若共用 group 可能把排在 ingest 後的 digest 取消；獨立 group 也讓短時間內多次分享自然合併成一次執行。
+- **併批**：`npm ci` 與 `sleep 90` 同時進行，醒來才讀資料庫，約 2 分鐘內分享的連結進同一批（一次 Gemini request，最多 8 筆）。
+- 抓取（`lib/library/safe-fetch.ts`）：手動跟隨轉址（最多 5 次），**每一跳**都檢查主機名稱並解析 DNS，所有位址都必須是公開 IP，堵住「公開網址轉址到內網或 metadata」的 SSRF。DNS 檢查與實際連線之間仍有 rebinding 的理論空窗；執行環境是用完即丟的 GitHub runner，風險可接受。抽取沿用 `extractArticleText`（上限 6,000 字），另取 og:title／og:description／author／published_time。
+- 狀態機（`lib/library/collect.ts`）：讀到全文 → 摘要；只有頁面簡介 → 仍摘要，`status_reason = metadata_only`；404／410 → `dead`；其他讀不到 → `needs_content`；摘要不合格（標題無中文、疑似亂碼、缺漏）→ `attempts + 1`，滿 3 次 `failed`；Gemini 每日額度用完 → 不扣次數，留待下次。`raw_text`（讀取器或貼上的文字）摘要後清空，逾 24 小時由 job 清空。
+- 摘要用 `GEMINI_MODEL_QUALITY`、`prompts/collect.ts`、zod schema 驗證。可能與 ingest 同時執行而共用每分鐘額度，429 由既有重試處理。沒有工作時不寫 `job_runs`；有工作時寫入 `job_type = 'library_collect'`，顯示在 `/settings/jobs`。
+
+### Threads 讀取器的政策界線（已決定，讀取器尚未實作）
+
+Threads 的單篇貼文要靠瀏覽器渲染才讀得到。之後若實作讀取器，必須遵守：
+
+- **只讀登出狀態下公開可見的內容**；不登入、不帶 cookie、不保存 session。
+- 頁面出現登入牆就回報 `login_wall` 並停止該筆，不嘗試繞過；不規避 anti-bot、速率限制或其他存取限制。
+- 低頻率：兩篇之間間隔數十秒、每日有上限，連續失敗就退避。
+- 只擷取主文與頁面上可見的前幾則留言，交給摘要後即丟棄；留言只保存改寫後的精華，不記暱稱。
+- 讀取器主動對外連線領工作，不開放任何對外埠；使用與 `INBOX_TOKEN` 分開、權限最小的 token。
+
+目前 Threads、Facebook、Instagram 連結只標 `needs_render`，不會被抓取。
