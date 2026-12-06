@@ -119,8 +119,9 @@ export function detectPlatform(hostname: string): LibraryPlatform {
 
 /**
  * Where a new link starts. Threads, Facebook and Instagram wait for the
- * (future) render reader; pages that the job cannot read without a login or
- * without understanding a video wait for the owner to paste text.
+ * render reader; X posts are read by the job through X's oEmbed endpoint;
+ * pages that the job cannot read without a login or without understanding a
+ * video wait for the owner to paste text.
  */
 export function initialStatus(platform: LibraryPlatform): LibraryStatus {
   switch (platform) {
@@ -129,7 +130,6 @@ export function initialStatus(platform: LibraryPlatform): LibraryStatus {
     case "instagram":
       return "needs_render";
     case "youtube":
-    case "x":
     case "xhs":
       return "needs_content";
     default:
@@ -141,7 +141,6 @@ export function initialStatusReason(platform: LibraryPlatform): string | null {
   switch (platform) {
     case "youtube":
       return "video_not_summarized";
-    case "x":
     case "xhs":
       return "login_required";
     default:

@@ -87,7 +87,8 @@ export type CollectOutcome = { idle: true } | ({ idle: false; jobId: string } & 
 export interface CollectDependencies {
   store: CollectStore;
   summarizer: CollectSummarizer;
-  fetchPage: (url: string) => Promise<PageFetchResult>;
+  /** Reads a queued link; X posts go through oEmbed, everything else as a web page. */
+  fetchPage: (url: string, platform: LibraryPlatform) => Promise<PageFetchResult>;
   now?: Date;
   batchSize?: number;
 }
@@ -165,7 +166,8 @@ export async function runCollect(deps: CollectDependencies): Promise<CollectOutc
           title: summary.title,
           summary: summary.summary,
           key_points: summary.key_points,
-          comment_highlights: summary.comment_highlights,
+          // An X post read through oEmbed carries no replies, so any highlight would be invented.
+          comment_highlights: entry.item.platform === "x" && !entry.item.raw_text ? [] : summary.comment_highlights,
           why_saved: summary.why_saved,
           topic: summary.topic,
           format: summary.format,
@@ -214,10 +216,11 @@ async function prepare(
 
   if (item.status !== "queued") return { status: item.status, status_reason: "no_content" };
 
-  const fetched = await fetchPage(item.url);
+  const fetched = await fetchPage(item.url, item.platform);
   if (!fetched.ok) {
     if (fetched.reason === "not_found") return { status: "dead", status_reason: "not_found" };
     if (fetched.reason === "blocked_host") return { status: "dead", status_reason: "blocked_host" };
+    // x_unreadable: protected, suspended, not a single post, or no text; the owner may paste it.
     return { status: "needs_content", status_reason: fetched.reason };
   }
 

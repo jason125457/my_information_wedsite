@@ -488,9 +488,9 @@ personal-feed/
 
 ```text
 iPhone 分享 ─▶ POST /api/inbox（Bearer INBOX_TOKEN）─▶ collection_items
-                 │ 一般網頁 → queued，並經 service binding 請 scheduler 派發 collect
-                 │ Threads／FB／IG → needs_render（等讀取器，尚未實作）
-                 │ X／小紅書／YouTube → needs_content
+                 │ 一般網頁、X → queued，並經 service binding 請 scheduler 派發 collect
+                 │ Threads／FB／IG → needs_render（等讀取器）
+                 │ 小紅書／YouTube → needs_content
                  ▼
 GitHub Actions `collect`：等約 90 秒併批 → 安全抓取網頁 → Gemini 批次摘要 → ready
 ```
@@ -523,6 +523,14 @@ GitHub Actions `collect`：等約 90 秒併批 → 安全抓取網頁 → Gemini
 - 抓取（`lib/library/safe-fetch.ts`）：手動跟隨轉址（最多 5 次），**每一跳**都檢查主機名稱並解析 DNS，所有位址都必須是公開 IP，堵住「公開網址轉址到內網或 metadata」的 SSRF。除私有、link-local（169.254.169.254）等網段外，另封鎖 Azure WireServer `168.63.129.16`：它屬於公網位址，但 GitHub 託管的 runner 跑在 Azure 上、可以連到它。**已知且接受的限制**：`isSafeTarget` 先解析 DNS、`fetch` 連線時再解析一次，兩者之間有 DNS rebinding 的時間差；只會抓使用者自己分享的連結，執行環境是用完即丟的 runner，風險低。抽取沿用 `extractArticleText`（上限 6,000 字），另取 og:title／og:description／author／published_time。
 - 狀態機（`lib/library/collect.ts`）：讀到全文 → 摘要；只有頁面簡介 → 仍摘要，`status_reason = metadata_only`；404／410 → `dead`；其他讀不到 → `needs_content`；摘要不合格（標題無中文、疑似亂碼、缺漏）→ `attempts + 1`，滿 3 次 `failed`；Gemini 每日額度用完 → 不扣次數，留待下次。`raw_text`（讀取器或貼上的文字）摘要後清空，逾 24 小時由 job 清空。
 - 摘要用 `GEMINI_MODEL_QUALITY`、`prompts/collect.ts`、zod schema 驗證。可能與 ingest 同時執行而共用每分鐘額度，429 由既有重試處理。沒有工作時不寫 `job_runs`；有工作時寫入 `job_type = 'library_collect'`，顯示在 `/settings/jobs`。
+
+### X 貼文：官方 oEmbed（2026-12-06）
+
+- `lib/library/x-oembed.ts`：只接受 x.com／twitter.com（含 www.／mobile.／m.）的單則貼文網址（`/<帳號>/status/<id>`、`/i/web/status/<id>`），其他 X 網址不連線，直接 `needs_content / x_unreadable`。
+- 呼叫 `https://publish.twitter.com/oembed?url=…&omit_script=1&dnt=true`，不登入、不帶 cookie。它會 301 轉到 `publish.x.com`；手動跟隨轉址（最多 3 次），**每一跳都只允許這兩個主機**，並走與網頁相同的公開位址檢查（`isSafeTarget`）。逾時 10 秒，回應上限 100 KB（邊讀邊計，超過即中止）。
+- 解析回應 `html` 裡 `<blockquote>` 內的 `<p>` 文字（去標籤、還原 HTML entity），作者用 `author_name`，日期取 blockquote 內最後一個連結的文字（如 `December 1, 2026`），解析不到就留 null。文字只交給 Gemini，不寫進 log。
+- 結果：404／410 → `dead / not_found`（貼文已刪除）；其他失敗（不公開、帳號停用、非單則貼文、空文字、回應過大、轉址到其他主機）→ `needs_content / x_unreadable`，使用者可自己貼文字。
+- **限制**：oEmbed 只有單則貼文，沒有留言、也沒有討論串的其他貼文。所以 X 卡片（沒有貼上文字時）由程式把 `comment_highlights` 清空，prompt 也要求不得描述沒有給的回覆。改動前就已存在、狀態是 `needs_content / login_required` 的 X 卡片不會自動重跑，使用者可貼文字補上。
 
 ### Threads 讀取器端點（P2，2026-12-05）
 

@@ -64,7 +64,8 @@ describe("library: shared URL parsing", () => {
     expect(detectPlatform("blog.example.com")).toBe("web");
     expect(initialStatus("threads")).toBe("needs_render");
     expect(initialStatus("youtube")).toBe("needs_content");
-    expect(initialStatus("x")).toBe("needs_content");
+    expect(initialStatus("x")).toBe("queued");
+    expect(initialStatus("xhs")).toBe("needs_content");
     expect(initialStatus("web")).toBe("queued");
     expect(initialStatus("github")).toBe("queued");
   });
