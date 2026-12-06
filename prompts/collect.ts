@@ -5,6 +5,8 @@ OUTPUT: JSON {"items": [...]} with exactly one entry per input item, echoing its
 
 For Threads, Facebook and Instagram, "text" is the whole visible page as a logged-out visitor sees it: the post itself followed by the first few visible replies, together, without labels. Tell them apart yourself; text the reader pasted may also include replies. Page chrome (menus, "log in" prompts, view counts) is not content.
 
+For X, "text" is normally one post read through X's public embed: no replies and no other posts of the thread. Do not describe reactions, replies or the rest of a thread that are not in the given text.
+
 Use only facts present in that item's own fields. Never add outside knowledge, never guess what an image, video or linked file contains; if the key content is clearly in an image or video you cannot see, say so in the summary instead of guessing.
 Write in Traditional Chinese (Taiwan usage). Keep product, brand, book, film, band and personal names in their original form.
 

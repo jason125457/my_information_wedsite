@@ -8,6 +8,7 @@ import { LibraryAIEditor } from "@/lib/library/ai";
 import { runCollect } from "@/lib/library/collect";
 import { createCollectStore } from "@/lib/library/collect-store";
 import { fetchPublicPage } from "@/lib/library/safe-fetch";
+import { fetchTweet } from "@/lib/library/x-oembed";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 async function main() {
@@ -17,7 +18,7 @@ async function main() {
   const outcome = await runCollect({
     store: createCollectStore(admin),
     summarizer: new LibraryAIEditor(provider, getAIModelConfig()),
-    fetchPage: (pageUrl) => fetchPublicPage(pageUrl),
+    fetchPage: (pageUrl, platform) => (platform === "x" ? fetchTweet(pageUrl) : fetchPublicPage(pageUrl)),
   });
   console.log(JSON.stringify(outcome, null, 2));
   if (!outcome.idle && outcome.status === "failed") process.exitCode = 1;

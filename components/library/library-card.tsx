@@ -13,6 +13,7 @@ const reasonLabels: Record<string, string> = {
   metadata_only: "只讀到頁面簡介，摘要可能不完整。",
   video_not_summarized: "影片內容不做摘要，之後可補上文字。",
   login_required: "這個平台要登入才看得到，之後可補上文字。",
+  x_unreadable: "讀不到這則 X 貼文（可能是不公開、帳號停用或不是單則貼文），之後可補上文字。",
   not_found: "原文已不存在。",
   blocked_host: "這個網址無法讀取。",
   no_readable_text: "頁面沒有可讀的文字，之後可補上文字。",

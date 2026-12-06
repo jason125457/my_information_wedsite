@@ -35,11 +35,14 @@ export interface PageContent {
 
 export type PageFetchResult =
   | { ok: true; page: PageContent }
-  | { ok: false; reason: "blocked_host" | "not_found" | "http_error" | "not_html" | "too_large" | "network_error" | "too_many_redirects" };
+  | {
+      ok: false;
+      reason: "blocked_host" | "not_found" | "http_error" | "not_html" | "too_large" | "network_error" | "too_many_redirects" | "x_unreadable";
+    };
 
 const maxHtmlBytes = 2_000_000;
 
-const defaultResolver: Resolver = async (hostname) => {
+export const defaultResolver: Resolver = async (hostname) => {
   const records = await lookup(hostname, { all: true, verbatim: true });
   return records.map((record) => record.address);
 };
@@ -104,7 +107,8 @@ export async function fetchPublicPage(url: string, options: PageFetchOptions = {
   return { ok: false, reason: "too_many_redirects" };
 }
 
-async function isSafeTarget(url: URL, resolve: Resolver): Promise<boolean> {
+/** Public http(s) target on a default port whose name and every resolved address are public. */
+export async function isSafeTarget(url: URL, resolve: Resolver): Promise<boolean> {
   if (url.protocol !== "https:" && url.protocol !== "http:") return false;
   if (url.username || url.password) return false;
   if (url.port && url.port !== "80" && url.port !== "443") return false;

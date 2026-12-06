@@ -229,4 +229,21 @@ describe("library collect job", () => {
     expect(store.get("old").raw_text).toBeNull();
     expect(outcome).toMatchObject({ idle: false, expiredRawText: 1 });
   });
+
+  it("passes the platform to the reader and drops invented highlights for X posts", async () => {
+    const store = new MemoryCollectStore([
+      item("x1", { platform: "x", url: "https://x.com/a/status/1" }),
+      item("x2", { platform: "x", url: "https://x.com/a/status/2" }),
+    ]);
+    const platforms: string[] = [];
+    const fetchPage = async (url: string, platform: string): Promise<PageFetchResult> => {
+      platforms.push(platform);
+      return url.endsWith("/2") ? { ok: false, reason: "x_unreadable" } : page("One post");
+    };
+    await runCollect({ store, summarizer: summarizer(() => ({ ...goodSummary, comment_highlights: ["有人留言說好用"] })), fetchPage });
+
+    expect(platforms).toEqual(["x", "x"]);
+    expect(store.get("x1")).toMatchObject({ status: "ready", comment_highlights: [] });
+    expect(store.get("x2")).toMatchObject({ status: "needs_content", status_reason: "x_unreadable" });
+  });
 });
