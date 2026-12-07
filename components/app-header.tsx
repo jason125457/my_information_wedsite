@@ -14,10 +14,10 @@ const navigation: NavItem[] = [
   { href: "/history", label: "歷史" },
 ];
 
-/** Signed-in order: 今日, 收藏庫, then the feed pages, then 設定. 收藏庫 sits second so it shows without scrolling on a phone. */
+/** Signed-in order: 今日, 收藏庫, 工具, then the feed pages, then 設定. The private pages come first so they show without scrolling on a phone. */
 function navigationFor(signedIn: boolean): NavItem[] {
   if (!signedIn) return [today, ...navigation];
-  return [today, { href: "/library", label: "收藏庫" }, ...navigation, { href: "/settings", label: "設定" }];
+  return [today, { href: "/library", label: "收藏庫" }, { href: "/library?view=tools", label: "工具" }, ...navigation, { href: "/settings", label: "設定" }];
 }
 
 export function AppHeader({ email }: { email?: string }) {
