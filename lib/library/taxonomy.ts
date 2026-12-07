@@ -104,3 +104,19 @@ export function isLibraryPlatform(value: string | null | undefined): value is Li
 export function isLibraryStatus(value: string | null | undefined): value is LibraryStatus {
   return (libraryStatuses as readonly string[]).includes(value ?? "");
 }
+
+/** Tool list states (202612070001_collection_tool_status.sql), set by the owner on the site. */
+export const toolStatuses = ["unseen", "want_to_try", "installed", "not_needed", "tried_bad"] as const;
+export type ToolStatus = (typeof toolStatuses)[number];
+
+export const toolStatusLabels: Record<ToolStatus, string> = {
+  unseen: "未看",
+  want_to_try: "想試",
+  installed: "已安裝",
+  not_needed: "不需要",
+  tried_bad: "試過不好用",
+};
+
+export function isToolStatus(value: string | null | undefined): value is ToolStatus {
+  return (toolStatuses as readonly string[]).includes(value ?? "");
+}

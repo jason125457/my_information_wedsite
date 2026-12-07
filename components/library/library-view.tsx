@@ -6,7 +6,7 @@ import { savedPeriods } from "@/lib/feed/saved-search";
 import { ChevronDown } from "lucide-react";
 
 import { DEFAULT_VIEW, PAGE_SIZE, librarySearchHref, libraryViews, type LibraryItem, type LibrarySearch } from "@/lib/library/search";
-import { formatLabels, libraryFormats, libraryPlatforms, libraryTopics, platformLabels, topicLabels } from "@/lib/library/taxonomy";
+import { formatLabels, libraryFormats, libraryPlatforms, libraryTopics, platformLabels, toolStatusLabels, toolStatuses, topicLabels } from "@/lib/library/taxonomy";
 import { cn } from "@/lib/utils";
 
 // 16px text on phones: iOS Safari zooms into any field with smaller text.
@@ -62,8 +62,29 @@ export function LibraryView({
           ))}
         </nav>
 
+        {search.view === "tools" ? (
+          <nav aria-label="工具狀態" className="-mx-1 mt-2 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
+            {(["all", ...toolStatuses] as const).map((status) => (
+              <Link
+                key={status}
+                href={librarySearchHref(search, { toolStatus: status, show: PAGE_SIZE })}
+                aria-current={search.toolStatus === status ? "page" : undefined}
+                className={cn(
+                  "inline-flex min-h-11 shrink-0 items-center rounded-full border px-3 text-[13px] font-medium transition-colors",
+                  search.toolStatus === status
+                    ? "border-[var(--ink)] text-[var(--ink)]"
+                    : "border-transparent text-[var(--muted)] hover:bg-[var(--surface-subtle)]",
+                )}
+              >
+                {status === "all" ? "全部狀態" : toolStatusLabels[status]}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+
         <form action="/library" method="get" className="mt-4 grid grid-cols-2 gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 sm:gap-3 sm:p-4 lg:grid-cols-6">
           {search.view !== DEFAULT_VIEW ? <input type="hidden" name="view" value={search.view} /> : null}
+          {search.view === "tools" && search.toolStatus !== "all" ? <input type="hidden" name="tool" value={search.toolStatus} /> : null}
           <label className={cn(labelClass, "col-span-2")}>
             <span className={labelTextClass}>關鍵字</span>
             <input
@@ -116,7 +137,9 @@ export function LibraryView({
               ? "還沒有收藏。在手機上用「存到收藏庫」捷徑分享一個連結試試。"
               : search.view === "unread" && readMatches.length > 0
                 ? "沒有未讀的收藏，都看過了。"
-                : "沒有符合條件的收藏。"}
+                : search.view === "tools"
+                  ? "沒有符合條件的工具。AI 整理卡片時會標出可以安裝或試用的工具。"
+                  : "沒有符合條件的收藏。"}
           </p>
         ) : (
           <div className="mt-6 grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { isAllowedEmail } from "@/lib/auth/authorization";
 import { requestCollectInBackground } from "@/lib/library/dispatch";
 import { pasteLibraryText } from "@/lib/library/paste";
+import { toolStatuses } from "@/lib/library/taxonomy";
 import { createPasteStore } from "@/lib/library/paste-store";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -26,6 +27,17 @@ export async function setLibraryItemArchived(itemId: string, isArchived: boolean
   const parsed = z.boolean().safeParse(isArchived);
   if (!parsed.success) return { ok: false, message: "無效的狀態。" };
   return updateItem(itemId, { is_archived: parsed.data });
+}
+
+export async function setLibraryToolStatus(itemId: string, toolStatus: string): Promise<LibraryActionResult> {
+  const parsed = z.enum(toolStatuses).safeParse(toolStatus);
+  if (!parsed.success) return { ok: false, message: "無效的狀態。" };
+  return updateItem(itemId, { tool_status: parsed.data });
+}
+
+/** The owner correcting the AI: this card is not a tool after all. */
+export async function unmarkLibraryTool(itemId: string): Promise<LibraryActionResult> {
+  return updateItem(itemId, { is_tool: false });
 }
 
 /**
@@ -57,11 +69,11 @@ export async function submitLibraryText(itemId: string, text: string): Promise<L
 
 /**
  * Uses the owner's session: RLS and the column grant (read_at, is_archived,
- * user_note) decide what may change, so AI fields cannot be edited here.
+ * user_note, is_tool, tool_name, tool_status) decide what may change, so AI fields cannot be edited here.
  */
 async function updateItem(
   itemId: string,
-  patch: { read_at?: string; is_archived?: boolean },
+  patch: { read_at?: string; is_archived?: boolean; is_tool?: boolean; tool_status?: (typeof toolStatuses)[number] },
 ): Promise<LibraryActionResult> {
   const parsedId = idSchema.safeParse(itemId);
   if (!parsedId.success) return { ok: false, message: "無效的項目。" };

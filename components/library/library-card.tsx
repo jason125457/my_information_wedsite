@@ -3,10 +3,10 @@
 import { useState, useTransition } from "react";
 import { Archive, ArchiveRestore, ArrowUpRight, ChevronDown, ClipboardPaste } from "lucide-react";
 
-import { markLibraryItemRead, setLibraryItemArchived, submitLibraryText } from "@/app/actions/library";
+import { markLibraryItemRead, setLibraryItemArchived, setLibraryToolStatus, submitLibraryText, unmarkLibraryTool } from "@/app/actions/library";
 import { buttonVariants } from "@/components/ui/button";
 import type { LibraryItem } from "@/lib/library/search";
-import { formatLabels, platformLabels, statusLabels, topicLabels } from "@/lib/library/taxonomy";
+import { formatLabels, platformLabels, statusLabels, toolStatusLabels, toolStatuses, topicLabels, type ToolStatus } from "@/lib/library/taxonomy";
 import { cn } from "@/lib/utils";
 
 const reasonLabels: Record<string, string> = {
@@ -42,6 +42,8 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
   const [statusReason, setStatusReason] = useState(item.statusReason);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
+  const [isTool, setIsTool] = useState(item.isTool);
+  const [toolStatus, setToolStatus] = useState(item.toolStatus);
   const isReady = status === "ready";
   const reason = statusReason ? reasonLabels[statusReason] : null;
   const canPaste = (status === "needs_content" || status === "needs_render") && statusReason !== "pasted_text";
@@ -70,6 +72,30 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
       setStatusReason("pasted_text");
       setPasteOpen(false);
       setPasteText("");
+    });
+  }
+
+  function onToolStatus(next: ToolStatus) {
+    if (next === toolStatus) return;
+    const previous = toolStatus;
+    setToolStatus(next);
+    startTransition(async () => {
+      const result = await setLibraryToolStatus(item.id, next);
+      if (!result.ok) {
+        setToolStatus(previous);
+        setMessage(result.message ?? "無法儲存。");
+      }
+    });
+  }
+
+  function onUnmarkTool() {
+    setIsTool(false);
+    startTransition(async () => {
+      const result = await unmarkLibraryTool(item.id);
+      if (!result.ok) {
+        setIsTool(true);
+        setMessage(result.message ?? "無法儲存。");
+      }
     });
   }
 
@@ -113,6 +139,40 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
       {item.whySaved ? <p className="text-[15px] leading-[1.6] font-medium text-[var(--ink)]">{item.whySaved}</p> : null}
       {item.summary ? <p className="text-[15px] leading-[1.7] text-[var(--ink-soft)]">{item.summary}</p> : null}
       {reason ? <p className="text-[13px] text-[var(--muted)]">{reason}</p> : null}
+      {isTool ? (
+        <div className="rounded-xl border border-[var(--line)] px-3 py-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[13px] font-semibold text-[var(--ink)]">工具：{item.toolName}</p>
+            <button
+              type="button"
+              onClick={onUnmarkTool}
+              disabled={isPending}
+              className="inline-flex min-h-11 items-center px-1 text-[13px] text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-45"
+            >
+              不是工具
+            </button>
+          </div>
+          <div role="group" aria-label="工具狀態" className="mt-1 flex flex-wrap gap-1.5">
+            {toolStatuses.map((status) => (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={toolStatus === status}
+                onClick={() => onToolStatus(status)}
+                disabled={isPending}
+                className={cn(
+                  "min-h-11 rounded-full border px-3 text-[13px] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97] disabled:opacity-45",
+                  toolStatus === status
+                    ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--on-ink)]"
+                    : "border-[var(--line-strong)] text-[var(--ink-soft)] hover:border-[var(--ink)]",
+                )}
+              >
+                {toolStatusLabels[status]}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {item.userNote ? <p className="rounded-lg bg-[var(--surface-subtle)] px-3 py-2 text-[14px] leading-[1.6] text-[var(--ink-soft)]">我的筆記：{item.userNote}</p> : null}
 
       {canPaste ? (
