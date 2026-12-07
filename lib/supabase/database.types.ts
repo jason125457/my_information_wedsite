@@ -233,6 +233,9 @@ export interface Database {
           processed_at: string | null;
           read_at: string | null;
           is_archived: boolean;
+          is_tool: boolean;
+          tool_name: string | null;
+          tool_status: ToolStatus;
         },
         {
           id?: string;
@@ -262,6 +265,9 @@ export interface Database {
           processed_at?: string | null;
           read_at?: string | null;
           is_archived?: boolean;
+          is_tool?: boolean;
+          tool_name?: string | null;
+          tool_status?: ToolStatus;
         }
       >;
     };
@@ -286,6 +292,8 @@ type FeedbackReason =
   | "do_not_recommend_type";
 
 type JobStatus = "running" | "succeeded" | "partial" | "failed";
+
+export type ToolStatus = "unseen" | "want_to_try" | "installed" | "not_needed" | "tried_bad";
 
 type CollectionPlatform =
   | "threads"

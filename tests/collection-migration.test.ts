@@ -24,6 +24,16 @@ describe("collection library migration", () => {
     expect(migration).not.toMatch(/for delete\s+to authenticated/);
   });
 
+  it("lets the owner set tool fields, with a closed status list", () => {
+    const tools = readFileSync(
+      fileURLToPath(new URL("../supabase/migrations/202612070001_collection_tool_status.sql", import.meta.url)),
+      "utf8",
+    ).toLowerCase();
+    expect(tools).toContain("grant update (is_tool, tool_name, tool_status) on public.collection_items to authenticated");
+    expect(tools).toContain("tool_status in ('unseen', 'want_to_try', 'installed', 'not_needed', 'tried_bad')");
+    expect(tools).not.toMatch(/to anon/);
+  });
+
   it("prevents duplicate shares of the same canonical URL", () => {
     expect(migration).toContain("unique (profile_id, canonical_url)");
   });
