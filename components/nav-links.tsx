@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
@@ -10,10 +10,15 @@ export interface NavItem {
   label: string;
 }
 
-/** Primary navigation; the longest matching href is the current page. */
+/** Primary navigation; the longest matching href is the current page. An href's query (e.g. ?view=tools) must match too. */
 export function NavLinks({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
-  const matches = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+  const searchParams = useSearchParams();
+  const matches = (href: string) => {
+    const [path, query] = href.split("?");
+    const pathMatch = path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`);
+    return pathMatch && [...new URLSearchParams(query)].every(([key, value]) => searchParams.get(key) === value);
+  };
   const current = items
     .filter((item) => matches(item.href))
     .sort((first, second) => second.href.length - first.href.length)[0]?.href;
