@@ -177,6 +177,20 @@ begin
 
   update public.collection_items set read_at = now(), is_archived = true, user_note = 'note'
   where id = '50000000-0000-4000-8000-000000000001';
+
+  update public.collection_items set is_tool = true, tool_name = 'ponytail', tool_status = 'installed'
+  where id = '50000000-0000-4000-8000-000000000001';
+  if not exists (select 1 from public.collection_items where is_tool and tool_status = 'installed') then
+    raise exception 'the owner must be able to set the tool status';
+  end if;
+
+  begin
+    update public.collection_items set tool_status = 'bogus'
+    where id = '50000000-0000-4000-8000-000000000001';
+    raise exception 'tool_status must reject unknown values';
+  exception
+    when check_violation then null;
+  end;
   if not exists (select 1 from public.collection_items where read_at is not null and is_archived) then
     raise exception 'the owner must be able to update reading state';
   end if;

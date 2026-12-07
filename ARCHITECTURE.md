@@ -499,7 +499,7 @@ GitHub Actions `collect`：等約 90 秒併批 → 安全抓取網頁 → Gemini
 
 - 新表 `collection_items`，**不放進 `stories`**，也不共用 `topics`。
 - RLS：只有 `profile_id = auth.uid()` 且 `is_current_profile()` 可讀；**anon 沒有任何 grant 與 policy**（migration 明確 `revoke all ... from anon`，因為 2026-10-22 的 blanket grant 只涵蓋當時的表，而 Supabase 可能加 default privileges）。
-- authenticated 只有 `select` 與欄位層級的 `update (read_at, is_archived, user_note)`；新增與 AI 欄位一律由 service role（`/api/inbox`、collect job）寫入，前端無法改寫摘要或狀態。`tests/database/rls.sql` 驗證以上規則。
+- authenticated 只有 `select` 與欄位層級的 `update (read_at, is_archived, user_note)`，以及工具清單的 `update (is_tool, tool_name, tool_status)`（2026-12-07，`tool_status` 只能是 `unseen`／`want_to_try`／`installed`／`not_needed`／`tried_bad`，預設 `unseen`）；新增與 AI 欄位一律由 service role（`/api/inbox`、collect job）寫入，前端無法改寫摘要或狀態。`tests/database/rls.sql` 驗證以上規則。
 
 ### `/api/inbox`
 
