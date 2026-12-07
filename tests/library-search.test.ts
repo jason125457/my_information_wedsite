@@ -23,6 +23,9 @@ function item(id: string, overrides: Partial<LibraryItem> = {}): LibraryItem {
     createdAt: "2026-12-01T00:00:00Z",
     readAt: null,
     isArchived: false,
+    isTool: false,
+    toolName: null,
+    toolStatus: "unseen",
     ...overrides,
   };
 }
@@ -69,6 +72,22 @@ describe("library search", () => {
     expect(ids({ q: "notion 筆記" })).toEqual(["a"]);
     expect(ids({ q: "obsidian" })).toEqual(["e"]);
     expect(ids({ q: "notion obsidian" })).toEqual([]);
+  });
+
+  it("lists only tools in the tools view, filtered by tool status", () => {
+    const tools = [
+      ...items,
+      item("t1", { isTool: true, toolName: "Tailscale", toolStatus: "want_to_try" }),
+      item("t2", { isTool: true, toolName: "Firecrawl", readAt: "2026-12-02T00:00:00Z" }),
+      item("t3", { isTool: true, toolName: "Hallmark", isArchived: true }),
+    ];
+    const toolIds = (search: Record<string, string>) => searchLibrary(tools, parseLibrarySearch(search), now).map((entry) => entry.id);
+    expect(toolIds({ view: "tools" })).toEqual(["t1", "t2"]);
+    expect(toolIds({ view: "tools", tool: "want_to_try" })).toEqual(["t1"]);
+    expect(toolIds({ view: "tools", tool: "bogus" })).toEqual(["t1", "t2"]);
+    expect(toolIds({ view: "tools", q: "firecrawl" })).toEqual(["t2"]);
+    expect(librarySearchHref(parseLibrarySearch({ view: "tools", tool: "installed" }))).toBe("/library?view=tools&tool=installed");
+    expect(librarySearchHref(parseLibrarySearch({ view: "all", tool: "installed" }))).toBe("/library?view=all");
   });
 
   it("ignores unknown filter values and caps the page size", () => {

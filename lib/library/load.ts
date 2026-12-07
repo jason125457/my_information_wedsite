@@ -11,7 +11,7 @@ export async function loadLibrary(supabase: SupabaseClient<Database>, limit = 1_
   const { data, error } = await supabase
     .from("collection_items")
     .select(
-      "id,url,platform,author,title,summary,key_points,comment_highlights,why_saved,topic,format,tags,status,status_reason,user_note,posted_at,created_at,read_at,is_archived",
+      "id,url,platform,author,title,summary,key_points,comment_highlights,why_saved,topic,format,tags,status,status_reason,user_note,posted_at,created_at,read_at,is_archived,is_tool,tool_name,tool_status",
     )
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -37,5 +37,8 @@ export async function loadLibrary(supabase: SupabaseClient<Database>, limit = 1_
     createdAt: row.created_at,
     readAt: row.read_at,
     isArchived: row.is_archived,
+    isTool: row.is_tool,
+    toolName: row.tool_name,
+    toolStatus: row.tool_status,
   }));
 }

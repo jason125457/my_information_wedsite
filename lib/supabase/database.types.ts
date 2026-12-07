@@ -283,6 +283,8 @@ export interface Database {
   };
 }
 
+import type { ToolStatus } from "@/lib/library/taxonomy";
+
 type FeedbackReason =
   | "topic_not_interesting"
   | "low_value_or_gossip"
@@ -292,8 +294,6 @@ type FeedbackReason =
   | "do_not_recommend_type";
 
 type JobStatus = "running" | "succeeded" | "partial" | "failed";
-
-export type ToolStatus = "unseen" | "want_to_try" | "installed" | "not_needed" | "tried_bad";
 
 type CollectionPlatform =
   | "threads"
