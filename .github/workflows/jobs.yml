@@ -77,6 +77,36 @@ jobs:
         if: inputs.job == 'collect'
         run: npm run job:collect
 
+      # Copies the library into the private ai-brain repo (library/feed/ and the
+      # feed block of INDEX.md). AI_BRAIN_TOKEN is a fine-grained token that can
+      # write to ai-brain only. Runs even when collect failed, so status changes
+      # made on the site still sync. Logs stay counts-only: this repo is public.
+      - name: Check out ai-brain
+        if: inputs.job == 'collect' && !cancelled()
+        uses: actions/checkout@v4
+        with:
+          repository: jason125457/ai-brain
+          token: ${{ secrets.AI_BRAIN_TOKEN }}
+          path: ai-brain
+
+      - name: Sync the library to ai-brain
+        if: inputs.job == 'collect' && !cancelled()
+        env:
+          AI_BRAIN_DIR: ai-brain
+        run: |
+          npm run job:sync-brain
+          cd ai-brain
+          git add -A library/feed INDEX.md
+          if git diff --cached --quiet; then echo "ai-brain already up to date"; exit 0; fi
+          git -c user.name="feed.shuns.site" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "feed: sync from feed.shuns.site"
+          for attempt in 1 2 3; do
+            git pull --rebase -q && git push -q && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep 10
+          done
+          exit 1
+
       - name: Generate weekly review
         if: inputs.job == 'weekly'
         run: npm run job:weekly
