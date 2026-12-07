@@ -522,6 +522,7 @@ GitHub Actions `collect`：等約 90 秒併批 → 安全抓取網頁 → Gemini
 - **併批**：`npm ci` 與 `sleep 90` 同時進行，醒來才讀資料庫，約 2 分鐘內分享的連結進同一批（一次 Gemini request，最多 8 筆）。
 - 抓取（`lib/library/safe-fetch.ts`）：手動跟隨轉址（最多 5 次），**每一跳**都檢查主機名稱並解析 DNS，所有位址都必須是公開 IP，堵住「公開網址轉址到內網或 metadata」的 SSRF。除私有、link-local（169.254.169.254）等網段外，另封鎖 Azure WireServer `168.63.129.16`：它屬於公網位址，但 GitHub 託管的 runner 跑在 Azure 上、可以連到它。**已知且接受的限制**：`isSafeTarget` 先解析 DNS、`fetch` 連線時再解析一次，兩者之間有 DNS rebinding 的時間差；只會抓使用者自己分享的連結，執行環境是用完即丟的 runner，風險低。抽取沿用 `extractArticleText`（上限 6,000 字），另取 og:title／og:description／author／published_time。
 - 狀態機（`lib/library/collect.ts`）：讀到全文 → 摘要；只有頁面簡介 → 仍摘要，`status_reason = metadata_only`；404／410 → `dead`；其他讀不到 → `needs_content`；摘要不合格（標題無中文、疑似亂碼、缺漏）→ `attempts + 1`，滿 3 次 `failed`；Gemini 每日額度用完 → 不扣次數，留待下次。`raw_text`（讀取器或貼上的文字）摘要後清空，逾 24 小時由 job 清空。
+- 工具判定（2026-12-07）：同一次摘要也輸出 `is_tool`／`tool_name`（規則在 `prompts/collect.ts` 的 `toolRule`）；沒有名稱就不算工具。不寫 `tool_status`，狀態只由使用者在網站上改。既有卡片用一次性的 `npm run job:backfill-tools`（`--dry-run` 只印不寫）依卡片現有欄位判斷，只寫 `is_tool`／`tool_name`，不重新摘要。
 - 摘要用 `GEMINI_MODEL_QUALITY`、`prompts/collect.ts`、zod schema 驗證。可能與 ingest 同時執行而共用每分鐘額度，429 由既有重試處理。沒有工作時不寫 `job_runs`；有工作時寫入 `job_type = 'library_collect'`，顯示在 `/settings/jobs`。
 
 ### X 貼文：官方 oEmbed（2026-12-06）

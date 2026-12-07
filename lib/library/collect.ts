@@ -49,6 +49,8 @@ export interface ItemPatch {
   topic?: string | null;
   format?: string | null;
   tags?: string[];
+  is_tool?: boolean;
+  tool_name?: string | null;
   author?: string | null;
   posted_at?: string | null;
   processed_at?: string | null;
@@ -172,6 +174,7 @@ export async function runCollect(deps: CollectDependencies): Promise<CollectOutc
           topic: summary.topic,
           format: summary.format,
           tags: summary.tags,
+          ...toolFields(summary),
           author: entry.author ?? entry.item.author,
           posted_at: entry.postedAt ?? entry.item.posted_at,
           processed_at: now.toISOString(),
@@ -256,4 +259,10 @@ async function retryLater(store: CollectStore, item: PendingItem, reason: string
 export function isUsableSummary(summary: CollectionSummary): boolean {
   if (!/[㐀-鿿]/.test(summary.title)) return false;
   return !looksGarbled(summary.title, `${summary.summary}${summary.why_saved}`);
+}
+
+/** A tool without a name is not usable in the tool list, so it counts as not a tool. */
+export function toolFields(answer: { is_tool: boolean; tool_name: string }) {
+  const name = answer.is_tool ? answer.tool_name.trim() : "";
+  return { is_tool: name.length > 0, tool_name: name || null };
 }

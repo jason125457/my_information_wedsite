@@ -14,6 +14,9 @@ export const collectionSummarySchema = z.object({
   topic: z.enum(libraryTopics),
   format: z.enum(libraryFormats),
   tags: z.array(z.string().trim().min(1).max(30)).max(5),
+  is_tool: z.boolean(),
+  // Empty string, not null, for non-tools: keeps the Gemini response schema simple.
+  tool_name: z.string().trim().max(200),
 });
 
 export const collectionSummaryBatchSchema = z.object({

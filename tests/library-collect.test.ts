@@ -91,6 +91,8 @@ const goodSummary: CollectionSummary = {
   topic: "ai_productivity",
   format: "tutorial",
   tags: ["工具"],
+  is_tool: false,
+  tool_name: "",
 };
 
 const page = (text: string | null, title: string | null = "Page"): PageFetchResult => ({
@@ -128,6 +130,21 @@ describe("library collect job", () => {
     expect(store.get("a")).toMatchObject({ status: "ready", title: "整理好的中文標題", topic: "ai_productivity", author: "Author", status_reason: null });
     expect(outcome).toMatchObject({ idle: false, status: "succeeded", ready: 2 });
     expect(store.jobs[0].result?.ready).toBe(2);
+  });
+
+  it("stores the tool judgment, and only a named tool counts as a tool", async () => {
+    const store = new MemoryCollectStore([item("tool"), item("article"), item("nameless")]);
+    const answers: Record<string, CollectionSummary> = {
+      tool: { ...goodSummary, is_tool: true, tool_name: " Tailscale " },
+      article: { ...goodSummary, is_tool: false, tool_name: "ignored" },
+      nameless: { ...goodSummary, is_tool: true, tool_name: "" },
+    };
+    const ai = summarizer((input) => answers[input.url.split("/").pop() ?? ""]);
+    await runCollect({ store, summarizer: ai, fetchPage: async () => page("text") });
+
+    expect(store.get("tool")).toMatchObject({ is_tool: true, tool_name: "Tailscale" });
+    expect(store.get("article")).toMatchObject({ is_tool: false, tool_name: null });
+    expect(store.get("nameless")).toMatchObject({ is_tool: false, tool_name: null });
   });
 
   it("is idempotent: a second run does not summarize ready items again", async () => {
