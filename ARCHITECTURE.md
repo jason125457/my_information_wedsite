@@ -349,7 +349,8 @@ Feed 不使用 infinite scroll，採 Load More 或分頁。
 網站從「新聞精選」改成「收藏＋自己筆記」為主的個人書架（規格在 ai-brain `projects/feed-redesign.md`）。以 ui-ux-pro-max 的 Minimalism & Swiss（"Book brown + page amber" 配色）為基礎，只換色票，元件沿用：
 - 暖紙色底 `#F7F3EC`、墨色文字 `#1C1917`、書皮棕強調色 `#8A4B1F`（深色模式 `#E0A46E`），`--pending` 琥珀色只用在「等你處理」的計數。
 - 字體不變（下段）：skill 建議的英文書卷字體對繁中內容沒有作用。
-- 導覽五個入口：今天／收藏／工具／筆記／新聞。寬度 ≥1024px 是固定左側欄，以下是頂列（品牌＋設定、外觀、登出）加固定底部分頁列；`body` 的留白寫在 `globals.css`（`body:has(#app-sidebar)`／`#app-tabbar`）。未登入只有「新聞」。
+- 導覽五個入口：今天／收藏／工具／筆記／新聞。寬度 ≥768px（平板、電腦）放在黏在頂端的頂列；手機是頂列（品牌＋設定、外觀、登出）加固定底部分頁列，底部留白寫在 `globals.css`（`body:has(#app-tabbar)`）。未登入只有「新聞」。
+  - 手機頂列不黏在頂端，並用 `env(safe-area-inset-top)` 讓開狀態列：iOS 26 會把狀態列底下的內容模糊掉。底部分頁列用 `env(safe-area-inset-bottom)` 讓開 Home 指示條（`viewport-fit=cover`）。
 - 新聞主題色只出現在新聞分頁。
 
 以下是 2026-10-23 的原始設計，報刊版型仍用在新聞分頁：

@@ -74,7 +74,7 @@ export function SettingsForm({ topics, sources }: { topics: SettingsTopic[]; sou
       <p
         aria-live="polite"
         className={cn(
-          "sticky top-3 z-10 mt-4 h-6 text-right text-[13px] font-medium",
+          "sticky top-3 md:top-[72px] z-10 mt-4 h-6 text-right text-[13px] font-medium",
           status?.tone === "error" ? "text-[var(--danger)]" : "text-[var(--accent)]",
         )}
       >

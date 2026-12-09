@@ -39,8 +39,8 @@ function inSection(pathname: string, item: NavItem) {
   return item.paths.some((path) => (path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`)));
 }
 
-/** Primary navigation: a vertical list in the desktop sidebar, a five-column tab bar on phones. */
-export function NavLinks({ signedIn, variant }: { signedIn: boolean; variant: "sidebar" | "tabbar" }) {
+/** Primary navigation: pills in the top bar on tablets and computers, a five-column tab bar on phones. */
+export function NavLinks({ signedIn, variant }: { signedIn: boolean; variant: "top" | "tabbar" }) {
   const pathname = usePathname();
   const items = navItemsFor(signedIn);
 
@@ -56,14 +56,14 @@ export function NavLinks({ signedIn, variant }: { signedIn: boolean; variant: "s
             aria-current={active ? "page" : undefined}
             className={cn(
               "transition-colors",
-              variant === "sidebar"
-                ? "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[15px] font-medium"
+              variant === "top"
+                ? "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium"
                 : "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium",
-              variant === "sidebar" && (active ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--ink-soft)] hover:bg-[var(--surface-subtle)]"),
+              variant === "top" && (active ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--ink-soft)] hover:bg-[var(--surface-subtle)]"),
               variant === "tabbar" && (active ? "text-[var(--accent)]" : "text-[var(--muted)]"),
             )}
           >
-            <Icon aria-hidden="true" size={variant === "sidebar" ? 18 : 21} strokeWidth={active ? 2.25 : 1.75} />
+            <Icon aria-hidden="true" size={variant === "top" ? 16 : 21} strokeWidth={active ? 2.25 : 1.75} />
             {item.label}
           </Link>
         );

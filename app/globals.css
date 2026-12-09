@@ -170,15 +170,9 @@ body {
   }
 }
 
-/* App shell (components/app-header.tsx): a fixed left sidebar on wide screens,
-   a fixed bottom tab bar on phones. Pages keep their own centred <main>. */
-@media (min-width: 1024px) {
-  body:has(#app-sidebar) {
-    padding-left: 14rem;
-  }
-}
-
-@media (max-width: 1023.98px) {
+/* App shell (components/app-header.tsx): phones get a fixed bottom tab bar;
+   keep the page's end clear of it. */
+@media (max-width: 767.98px) {
   body:has(#app-tabbar) {
     padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
   }
