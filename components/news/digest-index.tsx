@@ -2,20 +2,17 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import { AppHeader } from "@/components/app-header";
-import { getOptionalAuthenticatedUser } from "@/lib/auth/require-user";
-import { loadDailyDigests } from "@/lib/digest/load";
-import { loadWeeklyReviews } from "@/lib/weekly/load";
+import { NewsTabs } from "@/components/news/news-tabs";
+import type { DigestListItem } from "@/lib/digest/load";
+import type { WeeklyListItem } from "@/lib/weekly/load";
 
-export const dynamic = "force-dynamic";
-
-export default async function DigestPage() {
-  const { supabase, user } = await getOptionalAuthenticatedUser();
-  const [digests, weeklies] = await Promise.all([loadDailyDigests(supabase), loadWeeklyReviews(supabase)]);
-
+/** The news section's 每日精選 tab: recent weekly reviews, then every daily digest. */
+export function DigestIndex({ email, digests, weeklies }: { email?: string; digests: DigestListItem[]; weeklies: WeeklyListItem[] }) {
   return (
     <>
-      <AppHeader email={user?.email} />
+      <AppHeader email={email} />
       <main className="mx-auto max-w-3xl px-5 pb-16 sm:px-8">
+        <NewsTabs current="digest" signedIn={Boolean(email)} />
         <header className="border-b-2 border-[var(--ink)] pt-10 pb-5">
           <p className="text-xs font-semibold tracking-[0.14em] text-[var(--accent)] uppercase">每日精選</p>
           <h1 className="mt-1 font-serif text-[clamp(32px,5vw,50px)] leading-[1.08] font-semibold tracking-[-0.02em]">

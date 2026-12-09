@@ -64,6 +64,8 @@ export async function submitLibraryText(itemId: string, text: string): Promise<L
 
   requestCollectInBackground();
   revalidatePath("/library");
+  revalidatePath("/tools");
+  revalidatePath("/");
   return { ok: true };
 }
 
@@ -88,5 +90,7 @@ async function updateItem(
     return { ok: false, message: "無法儲存，請再試一次。" };
   }
   revalidatePath("/library");
+  revalidatePath("/tools");
+  revalidatePath("/");
   return { ok: true };
 }

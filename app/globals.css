@@ -1,19 +1,21 @@
 @import "tailwindcss";
 
-/* Design system: editorial minimalism (design-system notes in DEPLOYMENT/ARCHITECTURE).
-   Warm paper background, ink text, one calm teal accent, a fixed colour per topic. */
+/* Design system "書房" (2026-12 redesign, see ARCHITECTURE.md): a calm reading shelf.
+   Warm paper background, ink text, one book-cover brown accent, amber for things
+   waiting on the owner, and a fixed colour per news topic (news tab only). */
 :root {
-  --background: #f6f4ef;
+  --background: #f7f3ec;
   --surface: #ffffff;
-  --surface-subtle: #f0eee8;
-  --ink: #18181b;
-  --ink-soft: #3f3f46;
+  --surface-subtle: #efe9df;
+  --ink: #1c1917;
+  --ink-soft: #3f3a36;
   --muted: #57534e;
-  --line: #e7e5e4;
-  --line-strong: #d6d3d1;
-  --accent: #0f766e;
-  --accent-soft: #e6f2f1;
-  --focus: #0f766e;
+  --line: #e7e0d5;
+  --line-strong: #d4cabb;
+  --accent: #8a4b1f;
+  --accent-soft: #f4e9df;
+  --pending: #b45309;
+  --focus: #8a4b1f;
   --danger: #b42318;
   --danger-soft: #fff1f0;
   --success: #067647;
@@ -38,17 +40,18 @@
 /* Dark theme: follows the system unless the reader picks one (html[data-theme]).
    Surfaces are warm near-blacks; text and topic colours are lifted for contrast. */
 :root[data-theme="dark"] {
-  --background: #121214;
-  --surface: #1b1b1f;
-  --surface-subtle: #26262b;
-  --ink: #f2f1ed;
-  --ink-soft: #d4d4d8;
-  --muted: #a8a29e;
-  --line: #2e2e33;
-  --line-strong: #44444c;
-  --accent: #2dd4bf;
-  --accent-soft: rgb(45 212 191 / 0.13);
-  --focus: #2dd4bf;
+  --background: #15130f;
+  --surface: #1f1c17;
+  --surface-subtle: #2a2620;
+  --ink: #f1ece3;
+  --ink-soft: #d9d2c6;
+  --muted: #aaa196;
+  --line: #332e27;
+  --line-strong: #4a4339;
+  --accent: #e0a46e;
+  --accent-soft: rgb(224 164 110 / 0.14);
+  --pending: #f2b45c;
+  --focus: #e0a46e;
   --danger: #f87171;
   --danger-soft: rgb(248 113 113 / 0.12);
   --on-ink: #18181b;
@@ -68,17 +71,18 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --background: #121214;
-    --surface: #1b1b1f;
-    --surface-subtle: #26262b;
-    --ink: #f2f1ed;
-    --ink-soft: #d4d4d8;
-    --muted: #a8a29e;
-    --line: #2e2e33;
-    --line-strong: #44444c;
-    --accent: #2dd4bf;
-    --accent-soft: rgb(45 212 191 / 0.13);
-    --focus: #2dd4bf;
+    --background: #15130f;
+    --surface: #1f1c17;
+    --surface-subtle: #2a2620;
+    --ink: #f1ece3;
+    --ink-soft: #d9d2c6;
+    --muted: #aaa196;
+    --line: #332e27;
+    --line-strong: #4a4339;
+    --accent: #e0a46e;
+    --accent-soft: rgb(224 164 110 / 0.14);
+    --pending: #f2b45c;
+    --focus: #e0a46e;
     --danger: #f87171;
     --danger-soft: rgb(248 113 113 / 0.12);
     --on-ink: #18181b;
@@ -163,5 +167,19 @@ body {
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+/* App shell (components/app-header.tsx): a fixed left sidebar on wide screens,
+   a fixed bottom tab bar on phones. Pages keep their own centred <main>. */
+@media (min-width: 1024px) {
+  body:has(#app-sidebar) {
+    padding-left: 14rem;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  body:has(#app-tabbar) {
+    padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
   }
 }

@@ -1,55 +1,88 @@
 import Link from "next/link";
-import { LogIn, LogOut } from "lucide-react";
+import { LogIn, LogOut, Settings } from "lucide-react";
 
 import { signOut } from "@/app/login/actions";
-import { NavLinks, type NavItem } from "@/components/nav-links";
+import { NavLinks } from "@/components/nav-links";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-const today: NavItem = { href: "/", label: "今日" };
+const cornerButton =
+  "grid size-10 shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-soft)] hover:border-[var(--line-strong)]";
 
-const navigation: NavItem[] = [
-  { href: "/digest", label: "每日精選" },
-  { href: "/saved", label: "收藏" },
-  { href: "/read-later", label: "稍後閱讀" },
-  { href: "/history", label: "歷史" },
-];
-
-/** Signed-in order: 今日, 收藏庫, 工具, then the feed pages, then 設定. The private pages come first so they show without scrolling on a phone. */
-function navigationFor(signedIn: boolean): NavItem[] {
-  if (!signedIn) return [today, ...navigation];
-  return [today, { href: "/library", label: "收藏庫" }, { href: "/library?view=tools", label: "工具" }, ...navigation, { href: "/settings", label: "設定" }];
+/** Settings, theme and sign in/out: the corner controls, shown in the sidebar's foot and the phone's top bar. */
+function CornerControls({ email }: { email?: string }) {
+  return (
+    <>
+      {email ? (
+        <Link href="/settings" aria-label="設定" title="設定" className={cornerButton}>
+          <Settings aria-hidden="true" size={17} />
+        </Link>
+      ) : null}
+      <ThemeToggle />
+      {email ? (
+        <form action={signOut}>
+          <button type="submit" aria-label="登出" title={`登出 ${email}`} className={cornerButton}>
+            <LogOut aria-hidden="true" size={16} />
+          </button>
+        </form>
+      ) : (
+        <Link href="/login" className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-medium hover:border-[var(--line-strong)]">
+          <LogIn aria-hidden="true" size={15} />
+          登入
+        </Link>
+      )}
+    </>
+  );
 }
 
-export function AppHeader({ email }: { email?: string }) {
+function Brand() {
   return (
-    <header id="top" className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--background)_88%,transparent)] backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 sm:px-8">
-        <Link href="/" className="leading-none">
-          <span className="block font-serif text-[22px] font-semibold tracking-[-0.01em]">Personal Feed</span>
-          <span className="mt-1 block text-[11px] font-medium tracking-[0.16em] text-[var(--muted)] uppercase">Less, but better</span>
-        </Link>
+    <Link href="/" className="leading-none">
+      <span className="block font-serif text-[21px] font-semibold tracking-[-0.01em]">Personal Feed</span>
+      <span className="mt-1 block text-[11px] font-medium tracking-[0.16em] text-[var(--muted)] uppercase">Less, but better</span>
+    </Link>
+  );
+}
 
-        <nav aria-label="主要導覽" className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto px-1 [scrollbar-width:none] sm:order-2 sm:ml-auto sm:w-auto">
-          <NavLinks items={navigationFor(Boolean(email))} />
-        </nav>
-
-        <div className="order-2 ml-auto flex items-center gap-2 sm:order-3 sm:ml-0">
-          <ThemeToggle />
-          {email ? (
-            <form action={signOut}>
-              <button type="submit" title={email} className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-medium hover:border-[var(--line-strong)]">
-                <LogOut aria-hidden="true" size={15} />
-                登出
-              </button>
-            </form>
-          ) : (
-            <Link href="/login" className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-sm font-medium hover:border-[var(--line-strong)]">
-              <LogIn aria-hidden="true" size={15} />
-              登入
-            </Link>
-          )}
+/**
+ * The app shell's navigation. Wide screens get a fixed left sidebar, phones a
+ * top bar (brand and corner controls) plus a fixed bottom tab bar. The body
+ * padding that keeps content clear of both lives in globals.css.
+ */
+export function AppHeader({ email }: { email?: string }) {
+  const signedIn = Boolean(email);
+  return (
+    <>
+      <div id="top" />
+      <header className="border-b border-[var(--line)] lg:hidden">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-3 sm:px-8">
+          <Brand />
+          <div className="ml-auto flex items-center gap-2">
+            <CornerControls email={email} />
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+
+      <aside id="app-sidebar" className="fixed inset-y-0 left-0 z-20 hidden w-56 flex-col border-r border-[var(--line)] bg-[var(--background)] px-4 py-6 lg:flex">
+        <div className="px-3">
+          <Brand />
+        </div>
+        <nav aria-label="主要導覽" className="mt-8 flex flex-col gap-1">
+          <NavLinks signedIn={signedIn} variant="sidebar" />
+        </nav>
+        <div className="mt-auto flex items-center gap-2 px-1">
+          <CornerControls email={email} />
+        </div>
+      </aside>
+
+      {signedIn ? (
+        <nav
+          id="app-tabbar"
+          aria-label="主要導覽"
+          className="fixed inset-x-0 bottom-0 z-20 flex border-t border-[var(--line)] bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+        >
+          <NavLinks signedIn variant="tabbar" />
+        </nav>
+      ) : null}
+    </>
   );
 }

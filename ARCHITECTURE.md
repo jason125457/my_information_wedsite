@@ -330,25 +330,32 @@ Ingestion 的 `status` 只看來源結果，不看新增幾則（某輪沒有內
 
 | Route | Purpose |
 | --- | --- |
-| `/` | For You feed、分類切換、read/unread styling |
-| `/topic/[slug]` | 單一分類 Feed |
-| `/digest` | Daily Digest 列表 |
-| `/digest/[date]` | 當日 Digest |
-| `/saved` | 收藏知識庫與篩選 |
-| `/read-later` | 稍後閱讀 |
-| `/history` | 閱讀紀錄 |
-| `/weekly` | Weekly Review |
+| `/` | 今天（登入才可看；未登入轉到 `/news`）：待處理（未讀收藏）、最新筆記、今日新聞入口 |
+| `/library` | 收藏：捷徑丟進來的卡片（登入才可看）；舊的 `?view=tools` 轉到 `/tools` |
+| `/tools` | 工具：收藏裡 AI 判定為工具的卡片與狀態（登入才可看） |
+| `/notes` | 筆記：Podcast／讀書筆記（登入才可看；第 2 階段同步前為空狀態） |
+| `/news` | 新聞：AI 精選 For You；`?view=digest` 每日精選與每週回顧列表；`?view=saved`／`read-later`／`history` 為個人篩選 |
+| `/digest/[date]` | 當日 Digest（LINE 通知連到這裡） |
+| `/weekly/[date]` | Weekly Review |
+| `/digest`、`/saved`、`/read-later`、`/history` | 舊網址，轉到 `/news` 對應的分頁 |
 | `/settings` | Topic、通知、來源與 Digest 設定 |
 | `/settings/jobs` | 最近 jobs、處理數與錯誤、來源健康警示 |
-| `/library` | 私人收藏庫（登入才可看） |
 | `POST /api/inbox` | iPhone 捷徑送入連結（Bearer `INBOX_TOKEN`） |
 
 Feed 不使用 infinite scroll，採 Load More 或分頁。
 
-### UI 設計系統（2026-10-23）
+### UI 設計系統「書房」（2026-12-09 改版）
+
+網站從「新聞精選」改成「收藏＋自己筆記」為主的個人書架（規格在 ai-brain `projects/feed-redesign.md`）。以 ui-ux-pro-max 的 Minimalism & Swiss（"Book brown + page amber" 配色）為基礎，只換色票，元件沿用：
+- 暖紙色底 `#F7F3EC`、墨色文字 `#1C1917`、書皮棕強調色 `#8A4B1F`（深色模式 `#E0A46E`），`--pending` 琥珀色只用在「等你處理」的計數。
+- 字體不變（下段）：skill 建議的英文書卷字體對繁中內容沒有作用。
+- 導覽五個入口：今天／收藏／工具／筆記／新聞。寬度 ≥1024px 是固定左側欄，以下是頂列（品牌＋設定、外觀、登出）加固定底部分頁列；`body` 的留白寫在 `globals.css`（`body:has(#app-sidebar)`／`#app-tabbar`）。未登入只有「新聞」。
+- 新聞主題色只出現在新聞分頁。
+
+以下是 2026-10-23 的原始設計，報刊版型仍用在新聞分頁：
 
 以 ui-ux-pro-max 產生的 Swiss 極簡＋報刊排版為基礎，參考圖片導向的 featured-blog 版型：
-- 暖紙色底 `#F6F4EF`、墨色文字、單一冷靜的 teal 強調色；不用「新聞紅」，避免製造焦慮。
+- 暖紙色底、墨色文字、單一冷靜的強調色（原為 teal，2026-12 改為書皮棕）；不用「新聞紅」，避免製造焦慮。
 - 字體：Newsreader＋Noto Serif TC（標題）、Noto Sans TC（內文），由 Google Fonts 以 unicode-range 分片載入。
 - 每個主題固定一個顏色（`data-topic` → `--topic`），用於標籤與無圖時的漸層佔位圖。
 - 首頁：報紙式刊頭、頭條大圖＋「同場加映」、三欄圖片卡片、深色「探索」帶（音樂／攝影）；「再看 N 則」取代無限捲動。
