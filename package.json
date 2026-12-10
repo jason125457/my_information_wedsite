@@ -21,6 +21,7 @@
     "job:backfill-tools": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/backfill-tools.ts",
     "job:collect": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/collect.ts",
     "job:sync-brain": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/sync-brain.ts",
+    "job:sync-notes": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/sync-notes.ts",
     "job:weekly": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/weekly.ts"
   },
   "dependencies": {

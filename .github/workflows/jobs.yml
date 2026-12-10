@@ -107,6 +107,15 @@ jobs:
           done
           exit 1
 
+      # Copies Podcast and reading notes the other way, ai-brain → Supabase
+      # (brain_notes), so the site shows them. Separate step: a failure here must
+      # not block the library sync above. Counts-only logs.
+      - name: Sync notes from ai-brain
+        if: inputs.job == 'collect' && !cancelled()
+        env:
+          AI_BRAIN_DIR: ai-brain
+        run: npm run job:sync-notes
+
       - name: Generate weekly review
         if: inputs.job == 'weekly'
         run: npm run job:weekly

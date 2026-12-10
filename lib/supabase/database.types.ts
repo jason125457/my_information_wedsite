@@ -6,6 +6,8 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
+export type NoteKind = "podcast" | "book";
+
 type Table<Row, Insert, Update = Partial<Insert>> = {
   Row: Row;
   Insert: Insert;
@@ -202,6 +204,28 @@ export interface Database {
           items_processed?: number;
           error_message?: string | null;
           metadata?: Json;
+        }
+      >;
+      brain_notes: Table<
+        {
+          slug: string;
+          kind: NoteKind;
+          title: string;
+          one_liner: string | null;
+          note_date: string;
+          sections: Json;
+          has_review: boolean;
+          synced_at: string;
+        },
+        {
+          slug: string;
+          kind: NoteKind;
+          title: string;
+          one_liner?: string | null;
+          note_date: string;
+          sections?: Json;
+          has_review?: boolean;
+          synced_at?: string;
         }
       >;
       collection_items: Table<

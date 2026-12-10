@@ -97,6 +97,10 @@ Then **Settings → Domains & Routes → Add → Custom domain** with a hostname
 
 To deploy from your own machine instead: `npx wrangler login`, then `npm run deploy` (needs `.env.local` with the `NEXT_PUBLIC_*` values for the build).
 
+## Notes from ai-brain (2026-12-10)
+
+**Before merging**, apply the migration: `npx supabase db push` (adds `brain_notes`). Otherwise `/notes` and 今天 fail until it exists. Nothing else to set up: the `collect` job already checks out ai-brain with `AI_BRAIN_TOKEN`, and the scheduler already dispatches it every even hour.
+
 ## 5. Collection library (iPhone Shortcut)
 
 One-time setup. Order matters, because `deploy.yml` deploys `main` as soon as it is merged:
