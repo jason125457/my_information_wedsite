@@ -224,3 +224,53 @@ begin
 end;
 $$;
 rollback;
+
+-- Notes synced from ai-brain (202612100001_brain_notes.sql)
+insert into public.brain_notes (slug, kind, title, note_date)
+values ('podcasts/2026-12-09-sample', 'podcast', 'Sample', '2026-12-09');
+
+begin;
+set local role anon;
+do $$
+begin
+  begin
+    perform count(*) from public.brain_notes;
+    raise exception 'anonymous users must not be able to read notes';
+  exception
+    when insufficient_privilege then null;
+  end;
+end;
+$$;
+rollback;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+select set_config('request.jwt.claims', '{"email":"other@example.com"}', true);
+do $$
+begin
+  if (select count(*) from public.brain_notes) <> 0 then
+    raise exception 'an unprovisioned user must not read notes';
+  end if;
+end;
+$$;
+rollback;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
+select set_config('request.jwt.claims', '{"email":"owner@example.com"}', true);
+do $$
+begin
+  if (select count(*) from public.brain_notes) <> 1 then
+    raise exception 'the owner must be able to read notes';
+  end if;
+  begin
+    update public.brain_notes set title = 'forged';
+    raise exception 'notes must be read-only for the owner';
+  exception
+    when insufficient_privilege then null;
+  end;
+end;
+$$;
+rollback;

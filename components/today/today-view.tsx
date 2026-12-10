@@ -2,11 +2,13 @@ import Link from "next/link";
 import { ArrowRight, Newspaper } from "lucide-react";
 
 import { AppHeader } from "@/components/app-header";
+import { NoteList } from "@/components/notes/note-list";
 import { PendingList } from "@/components/today/pending-list";
+import type { NoteSummary } from "@/lib/notes/load";
 import type { LibraryItem } from "@/lib/library/search";
 
 /** The 今天 page body, separate from auth and loading so it can be rendered with sample data. */
-export function TodayView({ email, unread, newsCount }: { email?: string; unread: LibraryItem[]; newsCount: number }) {
+export function TodayView({ email, unread, notes, newsCount }: { email?: string; unread: LibraryItem[]; notes: NoteSummary[]; newsCount: number }) {
   const date = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "long", day: "numeric", weekday: "long" }).format(new Date());
 
   return (
@@ -22,9 +24,21 @@ export function TodayView({ email, unread, newsCount }: { email?: string; unread
 
         <section aria-labelledby="notes-heading" className="mt-12">
           <SectionHeading id="notes-heading" title="最新筆記" />
-          <p className="mt-4 rounded-2xl border border-dashed border-[var(--line-strong)] px-5 py-4 text-sm text-[var(--muted)]">
-            筆記還沒接上。之後 ai-brain 裡的 Podcast 和讀書筆記會出現在這裡。
-          </p>
+          {notes.length ? (
+            <>
+              <div className="mt-4">
+                <NoteList notes={notes} />
+              </div>
+              <Link href="/notes" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[var(--accent)] hover:underline">
+                所有筆記
+                <ArrowRight aria-hidden="true" size={15} />
+              </Link>
+            </>
+          ) : (
+            <p className="mt-4 rounded-2xl border border-dashed border-[var(--line-strong)] px-5 py-4 text-sm text-[var(--muted)]">
+              還沒有筆記。Muse 在 ai-brain 寫好 Podcast 或讀書筆記後會出現在這裡。
+            </p>
+          )}
         </section>
 
         <Link

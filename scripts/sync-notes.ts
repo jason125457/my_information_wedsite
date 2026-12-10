@@ -1,0 +1,67 @@
+/**
+ * Copies Podcast and reading notes from a checkout of the private ai-brain repo
+ * (library/podcasts/, library/books/) into Supabase `brain_notes`. ai-brain is
+ * the source of truth: every note is rewritten and notes ai-brain no longer has
+ * are deleted. Run by .github/workflows/jobs.yml after `job: collect`.
+ * Logs counts only: this repo's Actions logs are public.
+ * Run with: AI_BRAIN_DIR=../ai-brain npm run job:sync-notes
+ */
+import { readdir, readFile, stat } from "node:fs/promises";
+import path from "node:path";
+
+import { noteFolders, parseNote } from "@/lib/notes/parse";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { Json } from "@/lib/supabase/database.types";
+
+async function main() {
+  const root = process.env.AI_BRAIN_DIR;
+  if (!root) throw new Error("AI_BRAIN_DIR is not set.");
+  const library = path.join(root, "library");
+  // A missing library/ means a broken checkout, not "no notes": never wipe the table for it.
+  if (!(await stat(library)).isDirectory()) throw new Error("ai-brain library/ not found.");
+
+  const rows = [];
+  let skipped = 0;
+  for (const folder of Object.keys(noteFolders)) {
+    const names = await readdir(path.join(library, folder)).catch(() => [] as string[]);
+    for (const name of names.filter((file) => file.endsWith(".md"))) {
+      const note = parseNote(`${folder}/${name}`, await readFile(path.join(library, folder, name), "utf8"));
+      if (!note) {
+        skipped += 1;
+        continue;
+      }
+      rows.push({
+        slug: note.slug,
+        kind: note.kind,
+        title: note.title,
+        one_liner: note.oneLiner,
+        note_date: note.noteDate,
+        sections: note.sections as unknown as Json,
+        has_review: note.hasReview,
+        synced_at: new Date().toISOString(),
+      });
+    }
+  }
+
+  const admin = createAdminClient();
+  if (rows.length) {
+    const { error } = await admin.from("brain_notes").upsert(rows);
+    if (error) throw new Error(`Unable to save notes: ${error.message}`);
+  }
+
+  const { data, error } = await admin.from("brain_notes").select("slug");
+  if (error) throw new Error(`Unable to list notes: ${error.message}`);
+  const kept = new Set(rows.map((row) => row.slug));
+  const stale = data.map((row) => row.slug).filter((slug) => !kept.has(slug));
+  if (stale.length) {
+    const { error: deleteError } = await admin.from("brain_notes").delete().in("slug", stale);
+    if (deleteError) throw new Error(`Unable to delete removed notes: ${deleteError.message}`);
+  }
+
+  console.log(JSON.stringify({ notes: rows.length, deleted: stale.length, skipped }));
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});

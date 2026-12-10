@@ -314,6 +314,10 @@ Feedback 只統計最近 90 天的互動（`story_state.updated_at`），以一�
 
 見 §21。欄位：`profile_id`、`url`、`canonical_url`（`unique (profile_id, canonical_url)`）、`platform`、`author`、`title`、`summary`、`key_points text[]`、`comment_highlights text[]`、`why_saved`、`topic`／`format`（check constraint，slug 見 `lib/library/taxonomy.ts`）、`tags text[]`、`status`（`queued / needs_render / needs_content / ready / dead / failed`）、`status_reason`、`attempts`、`user_note`、`raw_text`＋`raw_text_received_at`（暫存，摘要後或 24 小時後清空）、`source`、`posted_at`、`like_count`、`created_at`、`processed_at`、`read_at`、`is_archived`。
 
+### `brain_notes`（筆記，2026-12-10）
+
+Podcast 與讀書筆記，正本在私人 ai-brain repo（`library/podcasts/`、`library/books/`），這裡是唯讀副本。欄位：`slug`（主鍵，`podcasts/<檔名>`）、`kind`（`podcast`／`book`）、`title`、`one_liner`、`note_date`（取自檔名）、`sections jsonb`（依序的 `## 節`：`[{heading, body}]`）、`has_review`（「回顧」節有 `- YYYY-MM-DD：` 開頭的紀錄）、`synced_at`。RLS：只有 `is_current_profile()` 的登入者能讀，anon 沒有權限，只有 service_role 能寫。逐字稿（`.transcript.md`）不進資料庫。
+
 ### `job_runs`
 
 - `id uuid primary key`
@@ -333,7 +337,8 @@ Ingestion 的 `status` 只看來源結果，不看新增幾則（某輪沒有內
 | `/` | 今天（登入才可看；未登入轉到 `/news`）：待處理（未讀收藏）、最新筆記、今日新聞入口 |
 | `/library` | 收藏：捷徑丟進來的卡片（登入才可看）；舊的 `?view=tools` 轉到 `/tools` |
 | `/tools` | 工具：收藏裡 AI 判定為工具的卡片與狀態（登入才可看） |
-| `/notes` | 筆記：Podcast／讀書筆記（登入才可看；第 2 階段同步前為空狀態） |
+| `/notes` | 筆記：Podcast／讀書筆記列表，`?kind=podcast`／`book` 篩選（登入才可看） |
+| `/notes/[podcasts\|books]/[name]` | 單篇筆記（唯讀，在 ai-brain 編輯） |
 | `/news` | 新聞：AI 精選 For You；`?view=digest` 每日精選與每週回顧列表；`?view=saved`／`read-later`／`history` 為個人篩選 |
 | `/digest/[date]` | 當日 Digest（LINE 通知連到這裡） |
 | `/weekly/[date]` | Weekly Review |
@@ -532,6 +537,7 @@ GitHub Actions `collect`：等約 90 秒併批 → 安全抓取網頁 → Gemini
 - 狀態機（`lib/library/collect.ts`）：讀到全文 → 摘要；只有頁面簡介 → 仍摘要，`status_reason = metadata_only`；404／410 → `dead`；其他讀不到 → `needs_content`；摘要不合格（標題無中文、疑似亂碼、缺漏）→ `attempts + 1`，滿 3 次 `failed`；Gemini 每日額度用完 → 不扣次數，留待下次。`raw_text`（讀取器或貼上的文字）摘要後清空，逾 24 小時由 job 清空。
 - 工具判定（2026-12-07）：同一次摘要也輸出 `is_tool`／`tool_name`（規則在 `prompts/collect.ts` 的 `toolRule`）；沒有名稱就不算工具。不寫 `tool_status`，狀態只由使用者在網站上改。既有卡片用一次性的 `npm run job:backfill-tools`（`--dry-run` 只印不寫）依卡片現有欄位判斷，只寫 `is_tool`／`tool_name`，不重新摘要。
 - 同步到 ai-brain（2026-12-07）：`jobs.yml` 的 collect 跑完後（失敗也跑），用 `AI_BRAIN_TOKEN`（只能寫私人 ai-brain repo 的 fine-grained token，只放 Actions secret）checkout ai-brain，`npm run job:sync-brain` 把「已整理、未封存」的卡片每張寫成 `library/feed/<id>.md`（整個資料夾重寫），並重寫 INDEX.md 裡 `<!-- feed.shuns.site:start/end -->` 之間的區塊，再 commit／`pull --rebase`／push。Supabase 卡片數和寫出的檔案數不同就失敗。這個 repo 是公開的，所以 log 只印數字。
+- 筆記同步（2026-12-10）：同一個 collect run 在 ai-brain 同步之後，`npm run job:sync-notes` 反方向把 ai-brain 的 `library/podcasts/`、`library/books/` 寫進 `brain_notes`（`lib/notes/parse.ts` 解析，全部 upsert、ai-brain 已刪除的就刪掉；找不到 `library/` 就失敗，不會清空資料表）。scheduler 每個偶數小時都會派 collect，所以筆記約 2 小時內出現在網站上。獨立一個步驟，失敗不影響收藏同步；log 只印筆記數、刪除數、略過數。
 - 摘要用 `GEMINI_MODEL_QUALITY`、`prompts/collect.ts`、zod schema 驗證。可能與 ingest 同時執行而共用每分鐘額度，429 由既有重試處理。沒有工作時不寫 `job_runs`；有工作時寫入 `job_type = 'library_collect'`，顯示在 `/settings/jobs`。
 
 ### X 貼文：官方 oEmbed（2026-12-06）
