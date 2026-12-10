@@ -138,11 +138,13 @@ export function readLibraryMatches(items: LibraryItem[], search: LibrarySearch, 
   return searchLibrary(items, { ...search, view: "all" }, now).filter((item) => item.readAt);
 }
 
-/** Query string for a search, leaving out defaults so links stay short. */
+/** Link for a search, leaving out defaults so links stay short. */
 export function librarySearchHref(search: LibrarySearch, overrides: Partial<LibrarySearch> = {}): string {
   const merged = { ...search, ...overrides };
   const params = new URLSearchParams();
-  if (merged.view !== DEFAULT_VIEW) params.set("view", merged.view);
+  // Tools have their own section at /tools; the other views live at /library.
+  const base = merged.view === "tools" ? "/tools" : "/library";
+  if (merged.view !== DEFAULT_VIEW && merged.view !== "tools") params.set("view", merged.view);
   if (merged.query) params.set("q", merged.query);
   if (merged.topic !== "all") params.set("topic", merged.topic);
   if (merged.format !== "all") params.set("format", merged.format);
@@ -151,5 +153,8 @@ export function librarySearchHref(search: LibrarySearch, overrides: Partial<Libr
   if (merged.view === "tools" && merged.toolStatus !== "all") params.set("tool", merged.toolStatus);
   if (merged.show !== PAGE_SIZE) params.set("show", String(merged.show));
   const query = params.toString();
-  return query ? `/library?${query}` : "/library";
+  return query ? `${base}?${query}` : base;
 }
+
+/** No filters: the default unread view. */
+export const DEFAULT_SEARCH: LibrarySearch = parseLibrarySearch({});

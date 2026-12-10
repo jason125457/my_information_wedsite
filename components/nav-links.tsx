@@ -1,42 +1,69 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { Bookmark, House, Newspaper, NotebookPen, Wrench, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-export interface NavItem {
+interface NavItem {
   href: string;
   label: string;
+  icon: LucideIcon;
+  /** Path prefixes that belong to this section; "/" matches only the home page. */
+  paths: string[];
 }
 
-/** Primary navigation; the longest matching href is the current page. An href's query (e.g. ?view=tools) must match too. */
-export function NavLinks({ items }: { items: NavItem[] }) {
+const today: NavItem = { href: "/", label: "今天", icon: House, paths: ["/"] };
+const news: NavItem = {
+  href: "/news",
+  label: "新聞",
+  icon: Newspaper,
+  // The old feed pages redirect into /news; digests and weekly reviews keep their own URLs (LINE links to them).
+  paths: ["/news", "/digest", "/weekly", "/saved", "/read-later", "/history"],
+};
+
+/** The five sections. Signed out, only the public news section is offered. */
+export function navItemsFor(signedIn: boolean): NavItem[] {
+  if (!signedIn) return [news];
+  return [
+    today,
+    { href: "/library", label: "收藏", icon: Bookmark, paths: ["/library"] },
+    { href: "/tools", label: "工具", icon: Wrench, paths: ["/tools"] },
+    { href: "/notes", label: "筆記", icon: NotebookPen, paths: ["/notes"] },
+    news,
+  ];
+}
+
+function inSection(pathname: string, item: NavItem) {
+  return item.paths.some((path) => (path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`)));
+}
+
+/** Primary navigation: pills in the top bar on tablets and computers, a five-column tab bar on phones. */
+export function NavLinks({ signedIn, variant }: { signedIn: boolean; variant: "top" | "tabbar" }) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const matches = (href: string) => {
-    const [path, query] = href.split("?");
-    const pathMatch = path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`);
-    return pathMatch && [...new URLSearchParams(query)].every(([key, value]) => searchParams.get(key) === value);
-  };
-  const current = items
-    .filter((item) => matches(item.href))
-    .sort((first, second) => second.href.length - first.href.length)[0]?.href;
+  const items = navItemsFor(signedIn);
 
   return (
     <>
       {items.map((item) => {
-        const active = item.href === current;
+        const active = inSection(pathname, item);
+        const Icon = item.icon;
         return (
           <Link
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-sm font-medium transition-colors sm:min-h-9 sm:px-3.5",
-              active ? "bg-[var(--ink)] text-[var(--on-ink)]" : "text-[var(--ink-soft)] hover:bg-[var(--surface-subtle)]",
+              "transition-colors",
+              variant === "top"
+                ? "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium"
+                : "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium",
+              variant === "top" && (active ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--ink-soft)] hover:bg-[var(--surface-subtle)]"),
+              variant === "tabbar" && (active ? "text-[var(--accent)]" : "text-[var(--muted)]"),
             )}
           >
+            <Icon aria-hidden="true" size={variant === "top" ? 16 : 21} strokeWidth={active ? 2.25 : 1.75} />
             {item.label}
           </Link>
         );

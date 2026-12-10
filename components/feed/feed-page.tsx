@@ -1,5 +1,6 @@
 import { AppHeader } from "@/components/app-header";
 import { FeedList } from "@/components/feed/feed-list";
+import { NewsTabs, type NewsTab } from "@/components/news/news-tabs";
 import type { FeedView } from "@/lib/feed/load-feed";
 import type { FeedStory } from "@/lib/feed/types";
 
@@ -12,6 +13,8 @@ interface FeedPageProps {
   eyebrow?: string;
   heading?: string;
   canPersonalize?: boolean;
+  /** Pages inside the news section show its filter tabs. */
+  newsTab?: NewsTab;
 }
 
 export function FeedPage(props: FeedPageProps) {
@@ -27,6 +30,7 @@ export function FeedPage(props: FeedPageProps) {
     <>
       <AppHeader email={props.email} />
       <main className="mx-auto max-w-6xl px-5 sm:px-8">
+        {props.newsTab ? <NewsTabs current={props.newsTab} signedIn={Boolean(props.email)} /> : null}
         <header className="flex flex-col gap-4 border-b-2 border-[var(--ink)] pt-10 pb-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             {props.eyebrow ? (

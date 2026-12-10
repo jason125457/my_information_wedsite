@@ -86,7 +86,7 @@ describe("library search", () => {
     expect(toolIds({ view: "tools", tool: "want_to_try" })).toEqual(["t1"]);
     expect(toolIds({ view: "tools", tool: "bogus" })).toEqual(["t1", "t2"]);
     expect(toolIds({ view: "tools", q: "firecrawl" })).toEqual(["t2"]);
-    expect(librarySearchHref(parseLibrarySearch({ view: "tools", tool: "installed" }))).toBe("/library?view=tools&tool=installed");
+    expect(librarySearchHref(parseLibrarySearch({ view: "tools", tool: "installed" }))).toBe("/tools?tool=installed");
     expect(librarySearchHref(parseLibrarySearch({ view: "all", tool: "installed" }))).toBe("/library?view=all");
   });
 

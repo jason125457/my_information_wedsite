@@ -3,6 +3,7 @@ import { Sparkles } from "lucide-react";
 
 import { AppHeader } from "@/components/app-header";
 import { CompactStoryList } from "@/components/feed/compact-story-list";
+import { NewsTabs } from "@/components/news/news-tabs";
 import { getOptionalAuthenticatedUser } from "@/lib/auth/require-user";
 import { loadWeeklyReview, type TopicCount } from "@/lib/weekly/load";
 
@@ -23,6 +24,7 @@ export default async function WeeklyReviewPage({ params }: { params: Promise<{ d
     <>
       <AppHeader email={user?.email} />
       <main className="mx-auto max-w-3xl px-5 pb-16 sm:px-8">
+        <NewsTabs current="digest" signedIn={Boolean(user)} />
         <header className="border-b-2 border-[var(--ink)] pt-10 pb-5">
           <p className="text-xs font-semibold tracking-[0.14em] text-[var(--accent)] uppercase">每週回顧 · {range}</p>
           <h1 className="mt-1 font-serif text-[clamp(32px,5vw,50px)] leading-[1.08] font-semibold tracking-[-0.02em]">

@@ -5,7 +5,7 @@ import { LibraryCard } from "@/components/library/library-card";
 import { savedPeriods } from "@/lib/feed/saved-search";
 import { ChevronDown } from "lucide-react";
 
-import { DEFAULT_VIEW, PAGE_SIZE, librarySearchHref, libraryViews, type LibraryItem, type LibrarySearch } from "@/lib/library/search";
+import { DEFAULT_SEARCH, DEFAULT_VIEW, PAGE_SIZE, librarySearchHref, libraryViews, type LibraryItem, type LibrarySearch } from "@/lib/library/search";
 import { formatLabels, libraryFormats, libraryPlatforms, libraryTopics, platformLabels, toolStatusLabels, toolStatuses, topicLabels } from "@/lib/library/taxonomy";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +16,7 @@ const fieldClass =
 const labelClass = "min-w-0 text-[13px] font-medium";
 const labelTextClass = "max-sm:sr-only";
 
-/** The /library page body, separate from auth and loading so it can be rendered with sample data. */
+/** The /library and /tools page body, separate from auth and loading so it can be rendered with sample data. */
 export function LibraryView({
   email,
   search,
@@ -34,7 +34,8 @@ export function LibraryView({
   const visible = matches.slice(0, search.show);
   const remaining = matches.length - visible.length;
   const readVisible = readMatches.slice(0, PAGE_SIZE);
-  const clearHref = search.view === DEFAULT_VIEW ? "/library" : `/library?view=${search.view}`;
+  const isTools = search.view === "tools";
+  const clearHref = librarySearchHref(DEFAULT_SEARCH, { view: search.view });
 
   return (
     <>
@@ -42,12 +43,17 @@ export function LibraryView({
       <main className="mx-auto max-w-6xl px-5 sm:px-8">
         <header className="border-b-2 border-[var(--ink)] pt-10 pb-5">
           <p className="text-xs font-semibold tracking-[0.14em] text-[var(--accent)] uppercase">私人</p>
-          <h1 className="mt-1 font-serif text-[clamp(32px,5vw,50px)] leading-[1.08] font-semibold tracking-[-0.02em]">收藏庫</h1>
-          <p className="mt-2 text-sm text-[var(--muted)]">從手機分享進來的連結，AI 讀過後整理成卡片。只有你看得到。</p>
+          <h1 className="mt-1 font-serif text-[clamp(32px,5vw,50px)] leading-[1.08] font-semibold tracking-[-0.02em]">{isTools ? "工具" : "收藏"}</h1>
+          <p className="mt-2 text-sm text-[var(--muted)]">
+            {isTools
+              ? "收藏裡 AI 判定為工具的卡片：可以安裝或試用的 skill、CLI、App。按狀態追蹤要不要裝。"
+              : "從手機分享進來的連結，AI 讀過後整理成卡片。只有你看得到。"}
+          </p>
         </header>
 
-        <nav aria-label="收藏庫分類" className="-mx-1 mt-5 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
-          {libraryViews.map((view) => (
+        {isTools ? null : (
+        <nav aria-label="收藏分類" className="-mx-1 mt-5 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
+          {libraryViews.filter((view) => view.value !== "tools").map((view) => (
             <Link
               key={view.value}
               href={librarySearchHref(search, { view: view.value, show: PAGE_SIZE })}
@@ -61,9 +67,10 @@ export function LibraryView({
             </Link>
           ))}
         </nav>
+        )}
 
-        {search.view === "tools" ? (
-          <nav aria-label="工具狀態" className="-mx-1 mt-2 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
+        {isTools ? (
+          <nav aria-label="工具狀態" className="-mx-1 mt-5 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
             {(["all", ...toolStatuses] as const).map((status) => (
               <Link
                 key={status}
@@ -82,9 +89,9 @@ export function LibraryView({
           </nav>
         ) : null}
 
-        <form action="/library" method="get" className="mt-4 grid grid-cols-2 gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 sm:gap-3 sm:p-4 lg:grid-cols-6">
-          {search.view !== DEFAULT_VIEW ? <input type="hidden" name="view" value={search.view} /> : null}
-          {search.view === "tools" && search.toolStatus !== "all" ? <input type="hidden" name="tool" value={search.toolStatus} /> : null}
+        <form action={isTools ? "/tools" : "/library"} method="get" className="mt-4 grid grid-cols-2 gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 sm:gap-3 sm:p-4 lg:grid-cols-6">
+          {search.view !== DEFAULT_VIEW && !isTools ? <input type="hidden" name="view" value={search.view} /> : null}
+          {isTools && search.toolStatus !== "all" ? <input type="hidden" name="tool" value={search.toolStatus} /> : null}
           <label className={cn(labelClass, "col-span-2")}>
             <span className={labelTextClass}>關鍵字</span>
             <input
@@ -137,7 +144,7 @@ export function LibraryView({
               ? "還沒有收藏。在手機上用「存到收藏庫」捷徑分享一個連結試試。"
               : search.view === "unread" && readMatches.length > 0
                 ? "沒有未讀的收藏，都看過了。"
-                : search.view === "tools"
+                : isTools
                   ? "沒有符合條件的工具。AI 整理卡片時會標出可以安裝或試用的工具。"
                   : "沒有符合條件的收藏。"}
           </p>

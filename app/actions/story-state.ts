@@ -101,8 +101,6 @@ async function updateStoryState(
   }
 
   revalidatePath("/");
-  revalidatePath("/saved");
-  revalidatePath("/read-later");
-  revalidatePath("/history");
+  revalidatePath("/news");
   return { ok: true };
 }
