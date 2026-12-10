@@ -1,12 +1,9 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Newspaper } from "lucide-react";
+import { ArrowRight, Newspaper } from "lucide-react";
 
 import { AppHeader } from "@/components/app-header";
-import { LibraryCard } from "@/components/library/library-card";
+import { PendingList } from "@/components/today/pending-list";
 import type { LibraryItem } from "@/lib/library/search";
-
-/** Unread cards shown on 今天; the rest wait on /library. */
-const PENDING_LIMIT = 6;
 
 /** The 今天 page body, separate from auth and loading so it can be rendered with sample data. */
 export function TodayView({ email, unread, newsCount }: { email?: string; unread: LibraryItem[]; newsCount: number }) {
@@ -21,22 +18,7 @@ export function TodayView({ email, unread, newsCount }: { email?: string; unread
           <p className="mt-2 text-sm text-[var(--muted)]">{date}</p>
         </header>
 
-        <section aria-labelledby="pending-heading" className="mt-8">
-          <SectionHeading id="pending-heading" title="待處理" count={unread.length} />
-          {unread.length ? (
-            <>
-              <div className="mt-4 grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
-                {unread.slice(0, PENDING_LIMIT).map((item) => <LibraryCard key={item.id} item={item} />)}
-              </div>
-              <MoreLink href="/library" label={unread.length > PENDING_LIMIT ? `看全部 ${unread.length} 張未讀收藏` : "到收藏"} />
-            </>
-          ) : (
-            <p className="mt-4 flex items-center gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 py-4 text-[15px] text-[var(--ink-soft)]">
-              <CheckCircle2 aria-hidden="true" size={18} className="shrink-0 text-[var(--accent)]" />
-              沒有待處理，收藏都看過了。
-            </p>
-          )}
-        </section>
+        <PendingList unread={unread} />
 
         <section aria-labelledby="notes-heading" className="mt-12">
           <SectionHeading id="notes-heading" title="最新筆記" />
@@ -59,20 +41,10 @@ export function TodayView({ email, unread, newsCount }: { email?: string; unread
   );
 }
 
-function SectionHeading({ id, title, count }: { id: string; title: string; count?: number }) {
+function SectionHeading({ id, title }: { id: string; title: string }) {
   return (
-    <h2 id={id} className="flex items-baseline gap-2 font-serif text-2xl font-semibold">
+    <h2 id={id} className="font-serif text-2xl font-semibold">
       {title}
-      {count ? <span className="font-sans text-sm font-semibold text-[var(--pending)] tabular-nums">{count}</span> : null}
     </h2>
-  );
-}
-
-function MoreLink({ href, label }: { href: string; label: string }) {
-  return (
-    <Link href={href} className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[var(--accent)] hover:underline">
-      {label}
-      <ArrowRight aria-hidden="true" size={15} />
-    </Link>
   );
 }
