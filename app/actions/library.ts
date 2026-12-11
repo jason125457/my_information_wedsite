@@ -32,7 +32,10 @@ export async function setLibraryItemArchived(itemId: string, isArchived: boolean
 export async function setLibraryToolStatus(itemId: string, toolStatus: string): Promise<LibraryActionResult> {
   const parsed = z.enum(toolStatuses).safeParse(toolStatus);
   if (!parsed.success) return { ok: false, message: "無效的狀態。" };
-  return updateItem(itemId, { tool_status: parsed.data });
+  const result = await updateItem(itemId, { tool_status: parsed.data });
+  // 要裝 reaches ai-brain now instead of at the next scheduled collect, so "裝要裝的工具" sees it.
+  if (result.ok && parsed.data === "to_install") requestCollectInBackground();
+  return result;
 }
 
 /** The owner correcting the AI: this card is not a tool after all. */

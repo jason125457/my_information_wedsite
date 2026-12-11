@@ -19,7 +19,7 @@ const nextSteps: Record<ToolStatus, ToolStatus[]> = {
 const hints: Partial<Record<ToolStatus, string>> = {
   unseen: "按想試，Librarian 當晚會研究它。",
   want_to_try: "還沒研究完。Librarian 每晚研究，研究完會出現在這頁。",
-  to_install: "下次開 Claude Code 會提醒你安裝：先掃描、你同意才裝。裝好再回來按已安裝。",
+  to_install: "幾分鐘後同步到 ai-brain。開 Claude Code 說「裝要裝的工具」，先掃描、你同意才裝；裝好再回來按已安裝。",
 };
 
 export function ToolDecision({ itemId, status: initial, researched }: { itemId: string; status: ToolStatus; researched: boolean }) {
