@@ -2,8 +2,10 @@ import type { NoteSection } from "@/lib/notes/parse";
 
 export interface ParsedResearch {
   slug: string;
-  /** The tool card this research is about (collection_items.id). */
-  itemId: string;
+  /** The tool card this research names (collection_items.id), when it carries a library/feed/<id>.md link. */
+  itemId: string | null;
+  /** Every http(s) URL in the note, to find the card by the link that was shared when there is no card link. */
+  urls: string[];
   title: string;
   verdict: string | null;
   sections: NoteSection[];
@@ -16,15 +18,16 @@ const field = /^- ([^：:]{1,20})[：:]\s*(.*)$/;
 /**
  * Reads one Librarian research note (ai-brain projects/librarian-brief.md):
  * `# title`, then top-level `- 欄位：值` lines, each possibly followed by
- * indented sub-items. Each field becomes a section. The card is found from the
- * `library/feed/<id>.md` link the note must carry; notes without one (research
- * written outside the Librarian flow) return null and are skipped.
+ * indented sub-items. Each field becomes a section. The card is the
+ * `library/feed/<id>.md` link the Librarian writes; research written elsewhere
+ * (e.g. by Muse) has none, and the sync matches its URLs against the cards'
+ * links instead. Returns null for a bad file name or a missing title.
  */
 export function parseResearch(name: string, text: string): ParsedResearch | null {
   const match = fileName.exec(name);
   if (!match) return null;
-  const itemId = cardLink.exec(text)?.[1];
-  if (!itemId) return null;
+  const itemId = cardLink.exec(text)?.[1] ?? null;
+  const urls = [...new Set(text.match(/https?:\/\/[^\s）)」\]>`]+/g) ?? [])];
 
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   const title = lines.find((line) => line.startsWith("# "))?.slice(2).trim();
@@ -42,7 +45,7 @@ export function parseResearch(name: string, text: string): ParsedResearch | null
   }
 
   const verdict = sections.find((section) => section.heading.startsWith("適不適合"))?.body.split("\n")[0] || null;
-  return { slug: match[1], itemId, title, verdict, sections };
+  return { slug: match[1], itemId, urls, title, verdict, sections };
 }
 
 /** Markdown links become their text and code spans lose their backticks: the page renders plain text. */
