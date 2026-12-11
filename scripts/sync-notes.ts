@@ -11,6 +11,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
 import { noteFolders, parseNote } from "@/lib/notes/parse";
+import { canonicalizeUrl } from "@/lib/library/url";
 import { parseResearch } from "@/lib/notes/research";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/database.types";
@@ -64,23 +65,40 @@ async function main() {
   console.log(JSON.stringify({ notes: rows.length, deleted: stale.length, skipped, research }));
 }
 
-/** Research notes for cards that still exist; one per card (a later file wins). */
+/**
+ * Research notes for cards that still exist; one per card (a later file wins).
+ * A note's card is its library/feed/<id>.md link, or else the card whose shared
+ * link matches one of the note's URLs (research written without a card link).
+ */
 async function syncResearch(admin: ReturnType<typeof createAdminClient>, library: string) {
-  const { data: cards, error: cardsError } = await admin.from("collection_items").select("id");
+  const { data: cards, error: cardsError } = await admin.from("collection_items").select("id,canonical_url");
   if (cardsError) throw new Error(`Unable to list cards: ${cardsError.message}`);
   const cardIds = new Set(cards.map((card) => card.id));
+  const cardsByUrl = new Map(cards.map((card) => [card.canonical_url, card.id]));
+  const cardFor = (urls: string[]) => {
+    for (const url of urls) {
+      try {
+        const id = cardsByUrl.get(canonicalizeUrl(url));
+        if (id) return id;
+      } catch {
+        // Not a parsable URL: try the next one.
+      }
+    }
+    return null;
+  };
 
   const rows = new Map<string, { item_id: string; slug: string; title: string; verdict: string | null; sections: Json; synced_at: string }>();
   let skipped = 0;
   const names = await readdir(path.join(library, "research")).catch(() => [] as string[]);
   for (const name of names.filter((file) => file.endsWith(".md")).sort()) {
     const note = parseResearch(name, await readFile(path.join(library, "research", name), "utf8"));
-    if (!note || !cardIds.has(note.itemId)) {
+    const itemId = note && (note.itemId && cardIds.has(note.itemId) ? note.itemId : cardFor(note.urls));
+    if (!note || !itemId) {
       skipped += 1;
       continue;
     }
-    rows.set(note.itemId, {
-      item_id: note.itemId,
+    rows.set(itemId, {
+      item_id: itemId,
       slug: note.slug,
       title: note.title,
       verdict: note.verdict,

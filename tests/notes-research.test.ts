@@ -26,8 +26,13 @@ describe("parseResearch", () => {
     expect(research?.sections[4].body).toBe(`2026-12-07；研究時狀態：想試；對應卡片：library/feed/${id}.md`);
   });
 
-  it("skips research with no card link or a bad file name", () => {
-    expect(parseResearch("sample.md", "# Title\n- 適不適合 Shun：適合")).toBeNull();
+  it("keeps research without a card link, with its URLs for matching", () => {
+    const research = parseResearch("sample.md", "# Title\n- 來源：X 貼文\n- 原文連結：https://x.com/a/status/1\n- Repo：`https://github.com/a/b`");
+    expect(research).toMatchObject({ itemId: null, urls: ["https://x.com/a/status/1", "https://github.com/a/b"] });
+  });
+
+  it("skips a bad file name or a note without a title", () => {
     expect(parseResearch("Sample Tool.md", note)).toBeNull();
+    expect(parseResearch("sample.md", "- 適不適合 Shun：適合")).toBeNull();
   });
 });

@@ -320,7 +320,7 @@ Podcast 與讀書筆記，正本在私人 ai-brain repo（`library/podcasts/`、
 
 ### `tool_research`（工具研究，2026-12-11）
 
-Librarian 的研究筆記，正本在 ai-brain `library/research/`，這裡是唯讀副本，一張工具卡最多一篇。欄位：`item_id`（主鍵，外鍵到 `collection_items`，卡片刪掉就跟著刪）、`slug`（檔名）、`title`、`verdict`（「適不適合 Shun」那一行，顯示在卡片上）、`sections jsonb`（筆記最上層的每個 `- 欄位：值` 和它的子項目）、`synced_at`。對應哪張卡片，靠筆記裡的 `library/feed/<id>.md` 連結；沒有連結、或卡片已不存在的筆記略過。RLS 同 `brain_notes`。
+Librarian 的研究筆記，正本在 ai-brain `library/research/`，這裡是唯讀副本，一張工具卡最多一篇。欄位：`item_id`（主鍵，外鍵到 `collection_items`，卡片刪掉就跟著刪）、`slug`（檔名）、`title`、`verdict`（「適不適合 Shun」那一行，顯示在卡片上）、`sections jsonb`（筆記最上層的每個 `- 欄位：值` 和它的子項目）、`synced_at`。對應哪張卡片：先看筆記裡的 `library/feed/<id>.md` 連結（Librarian 會寫）；沒有的話（例如 Muse 寫的研究），用筆記裡的網址正規化後比對卡片的 `canonical_url`，所以那則貼文分享進收藏後就會自動對上。都對不到的筆記略過。RLS 同 `brain_notes`。
 
 ### `job_runs`
 
