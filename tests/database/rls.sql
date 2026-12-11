@@ -274,3 +274,57 @@ begin
 end;
 $$;
 rollback;
+
+-- Tool research synced from ai-brain and the 要裝 status (202612110001_tool_research.sql)
+insert into public.tool_research (item_id, slug, title)
+values ('50000000-0000-4000-8000-000000000001', 'sample-tool', 'Sample tool');
+
+begin;
+set local role anon;
+do $$
+begin
+  begin
+    perform count(*) from public.tool_research;
+    raise exception 'anonymous users must not be able to read tool research';
+  exception
+    when insufficient_privilege then null;
+  end;
+end;
+$$;
+rollback;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+select set_config('request.jwt.claims', '{"email":"other@example.com"}', true);
+do $$
+begin
+  if (select count(*) from public.tool_research) <> 0 then
+    raise exception 'an unprovisioned user must not read tool research';
+  end if;
+end;
+$$;
+rollback;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000001', true);
+select set_config('request.jwt.claims', '{"email":"owner@example.com"}', true);
+do $$
+begin
+  if (select count(*) from public.tool_research) <> 1 then
+    raise exception 'the owner must be able to read tool research';
+  end if;
+  begin
+    update public.tool_research set title = 'forged';
+    raise exception 'tool research must be read-only for the owner';
+  exception
+    when insufficient_privilege then null;
+  end;
+  update public.collection_items set tool_status = 'to_install' where id = '50000000-0000-4000-8000-000000000001';
+  if not found then
+    raise exception 'the owner must be able to mark a tool 要裝';
+  end if;
+end;
+$$;
+rollback;

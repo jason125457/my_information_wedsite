@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Archive, ArchiveRestore, ArrowUpRight, ChevronDown, ClipboardPaste } from "lucide-react";
+import Link from "next/link";
+import { Archive, ArrowRight, ArchiveRestore, ArrowUpRight, ChevronDown, ClipboardPaste } from "lucide-react";
 
 import { markLibraryItemRead, setLibraryItemArchived, setLibraryToolStatus, submitLibraryText, unmarkLibraryTool } from "@/app/actions/library";
 import { buttonVariants } from "@/components/ui/button";
@@ -32,7 +33,8 @@ const MAX_PASTE_CHARS = 20_000;
 
 const dateFormat = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "numeric", day: "numeric" });
 
-export function LibraryCard({ item }: { item: LibraryItem }) {
+/** `verdict`: the research conclusion for a researched tool (tool_research), linking to its research page. */
+export function LibraryCard({ item, verdict }: { item: LibraryItem; verdict?: string }) {
   const [readAt, setReadAt] = useState(item.readAt);
   const [archived, setArchived] = useState(item.isArchived);
   const [expanded, setExpanded] = useState(false);
@@ -152,6 +154,19 @@ export function LibraryCard({ item }: { item: LibraryItem }) {
               不是工具
             </button>
           </div>
+          {verdict ? (
+            <p className="mt-1 text-[14px] leading-[1.6] text-[var(--ink-soft)]">
+              <span className="font-semibold text-[var(--ink)]">研究結論：</span>
+              {verdict}
+            </p>
+          ) : null}
+          <Link
+            href={`/tools/${item.id}`}
+            className="-ml-1 inline-flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-[var(--accent)] hover:underline"
+          >
+            {verdict ? "看研究全文" : "工具頁"}
+            <ArrowRight aria-hidden="true" size={15} />
+          </Link>
           <div role="group" aria-label="工具狀態" className="mt-1 flex flex-wrap gap-1.5">
             {toolStatuses.map((status) => (
               <button

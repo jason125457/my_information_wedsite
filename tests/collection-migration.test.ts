@@ -31,6 +31,11 @@ describe("collection library migration", () => {
     ).toLowerCase();
     expect(tools).toContain("grant update (is_tool, tool_name, tool_status) on public.collection_items to authenticated");
     expect(tools).toContain("tool_status in ('unseen', 'want_to_try', 'installed', 'not_needed', 'tried_bad')");
+    const research = readFileSync(
+      fileURLToPath(new URL("../supabase/migrations/202612110001_tool_research.sql", import.meta.url)),
+      "utf8",
+    );
+    expect(research).toContain("tool_status in ('unseen', 'want_to_try', 'to_install', 'installed', 'not_needed', 'tried_bad')");
     expect(tools).not.toMatch(/to anon/);
   });
 

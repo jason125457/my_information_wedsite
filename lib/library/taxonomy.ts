@@ -105,13 +105,18 @@ export function isLibraryStatus(value: string | null | undefined): value is Libr
   return (libraryStatuses as readonly string[]).includes(value ?? "");
 }
 
-/** Tool list states (202612070001_collection_tool_status.sql), set by the owner on the site. */
-export const toolStatuses = ["unseen", "want_to_try", "installed", "not_needed", "tried_bad"] as const;
+/**
+ * Tool list states (202612070001_collection_tool_status.sql; to_install from
+ * 202612110001_tool_research.sql), set by the owner on the site. 研究完 is not
+ * stored: it is want_to_try with a research note in tool_research.
+ */
+export const toolStatuses = ["unseen", "want_to_try", "to_install", "installed", "not_needed", "tried_bad"] as const;
 export type ToolStatus = (typeof toolStatuses)[number];
 
 export const toolStatusLabels: Record<ToolStatus, string> = {
   unseen: "未看",
   want_to_try: "想試",
+  to_install: "要裝",
   installed: "已安裝",
   not_needed: "不需要",
   tried_bad: "試過不好用",

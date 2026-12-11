@@ -23,6 +23,7 @@ export function LibraryView({
   totalCount,
   matches,
   readMatches = [],
+  verdicts = {},
 }: {
   email?: string;
   search: LibrarySearch;
@@ -30,6 +31,8 @@ export function LibraryView({
   matches: LibraryItem[];
   /** Read items the unread view folds away below its list. */
   readMatches?: LibraryItem[];
+  /** 研究結論 by card id, for the tool cards. */
+  verdicts?: Record<string, string>;
 }) {
   const visible = matches.slice(0, search.show);
   const remaining = matches.length - visible.length;
@@ -150,7 +153,7 @@ export function LibraryView({
           </p>
         ) : (
           <div className="mt-6 grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {visible.map((item) => <LibraryCard key={item.id} item={item} />)}
+            {visible.map((item) => <LibraryCard key={item.id} item={item} verdict={verdicts[item.id]} />)}
           </div>
         )}
 
@@ -173,7 +176,7 @@ export function LibraryView({
               <ChevronDown aria-hidden="true" size={16} className="transition-transform group-open:rotate-180" />
             </summary>
             <div className="mt-4 grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {readVisible.map((item) => <LibraryCard key={item.id} item={item} />)}
+              {readVisible.map((item) => <LibraryCard key={item.id} item={item} verdict={verdicts[item.id]} />)}
             </div>
             {readMatches.length > readVisible.length ? (
               <div className="mt-6 flex justify-center">
