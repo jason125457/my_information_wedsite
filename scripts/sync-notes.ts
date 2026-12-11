@@ -1,8 +1,9 @@
 /**
- * Copies Podcast and reading notes from a checkout of the private ai-brain repo
- * (library/podcasts/, library/books/) into Supabase `brain_notes`. ai-brain is
- * the source of truth: every note is rewritten and notes ai-brain no longer has
- * are deleted. Run by .github/workflows/jobs.yml after `job: collect`.
+ * Copies Podcast and reading notes (library/podcasts/, library/books/) into
+ * Supabase `brain_notes`, and the Librarian's tool research (library/research/)
+ * into `tool_research`, from a checkout of the private ai-brain repo. ai-brain
+ * is the source of truth: every row is rewritten and rows ai-brain no longer
+ * has are deleted. Run by .github/workflows/jobs.yml after `job: collect`.
  * Logs counts only: this repo's Actions logs are public.
  * Run with: AI_BRAIN_DIR=../ai-brain npm run job:sync-notes
  */
@@ -10,6 +11,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
 import { noteFolders, parseNote } from "@/lib/notes/parse";
+import { parseResearch } from "@/lib/notes/research";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/database.types";
 
@@ -58,7 +60,47 @@ async function main() {
     if (deleteError) throw new Error(`Unable to delete removed notes: ${deleteError.message}`);
   }
 
-  console.log(JSON.stringify({ notes: rows.length, deleted: stale.length, skipped }));
+  const research = await syncResearch(admin, library);
+  console.log(JSON.stringify({ notes: rows.length, deleted: stale.length, skipped, research }));
+}
+
+/** Research notes for cards that still exist; one per card (a later file wins). */
+async function syncResearch(admin: ReturnType<typeof createAdminClient>, library: string) {
+  const { data: cards, error: cardsError } = await admin.from("collection_items").select("id");
+  if (cardsError) throw new Error(`Unable to list cards: ${cardsError.message}`);
+  const cardIds = new Set(cards.map((card) => card.id));
+
+  const rows = new Map<string, { item_id: string; slug: string; title: string; verdict: string | null; sections: Json; synced_at: string }>();
+  let skipped = 0;
+  const names = await readdir(path.join(library, "research")).catch(() => [] as string[]);
+  for (const name of names.filter((file) => file.endsWith(".md")).sort()) {
+    const note = parseResearch(name, await readFile(path.join(library, "research", name), "utf8"));
+    if (!note || !cardIds.has(note.itemId)) {
+      skipped += 1;
+      continue;
+    }
+    rows.set(note.itemId, {
+      item_id: note.itemId,
+      slug: note.slug,
+      title: note.title,
+      verdict: note.verdict,
+      sections: note.sections as unknown as Json,
+      synced_at: new Date().toISOString(),
+    });
+  }
+
+  if (rows.size) {
+    const { error } = await admin.from("tool_research").upsert([...rows.values()]);
+    if (error) throw new Error(`Unable to save research: ${error.message}`);
+  }
+  const { data, error } = await admin.from("tool_research").select("item_id");
+  if (error) throw new Error(`Unable to list research: ${error.message}`);
+  const stale = data.map((row) => row.item_id).filter((id) => !rows.has(id));
+  if (stale.length) {
+    const { error: deleteError } = await admin.from("tool_research").delete().in("item_id", stale);
+    if (deleteError) throw new Error(`Unable to delete removed research: ${deleteError.message}`);
+  }
+  return { saved: rows.size, deleted: stale.length, skipped };
 }
 
 main().catch((error: unknown) => {

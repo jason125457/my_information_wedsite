@@ -1,14 +1,25 @@
 import Link from "next/link";
-import { ArrowRight, Newspaper } from "lucide-react";
+import { ArrowRight, BookmarkCheck, Newspaper, type LucideIcon } from "lucide-react";
 
 import { AppHeader } from "@/components/app-header";
 import { NoteList } from "@/components/notes/note-list";
-import { PendingList } from "@/components/today/pending-list";
+import { PendingList, type PendingTool } from "@/components/today/pending-list";
 import type { NoteSummary } from "@/lib/notes/load";
-import type { LibraryItem } from "@/lib/library/search";
 
 /** The 今天 page body, separate from auth and loading so it can be rendered with sample data. */
-export function TodayView({ email, unread, notes, newsCount }: { email?: string; unread: LibraryItem[]; notes: NoteSummary[]; newsCount: number }) {
+export function TodayView({
+  email,
+  tools,
+  unreadCount,
+  notes,
+  newsCount,
+}: {
+  email?: string;
+  tools: PendingTool[];
+  unreadCount: number;
+  notes: NoteSummary[];
+  newsCount: number;
+}) {
   const date = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "long", day: "numeric", weekday: "long" }).format(new Date());
 
   return (
@@ -20,7 +31,7 @@ export function TodayView({ email, unread, notes, newsCount }: { email?: string;
           <p className="mt-2 text-sm text-[var(--muted)]">{date}</p>
         </header>
 
-        <PendingList unread={unread} />
+        <PendingList tools={tools} />
 
         <section aria-labelledby="notes-heading" className="mt-12">
           <SectionHeading id="notes-heading" title="最新筆記" />
@@ -41,17 +52,24 @@ export function TodayView({ email, unread, notes, newsCount }: { email?: string;
           )}
         </section>
 
-        <Link
-          href="/news"
-          className="group mt-12 flex min-h-14 items-center gap-3 border-y border-[var(--line)] py-3 text-[15px] font-medium hover:text-[var(--accent)]"
-        >
-          <Newspaper aria-hidden="true" size={18} className="shrink-0 text-[var(--muted)]" />
-          今日新聞
-          <span className="text-[var(--muted)] tabular-nums">{newsCount} 則</span>
-          <ArrowRight aria-hidden="true" size={16} className="ml-auto text-[var(--accent)] transition-transform group-hover:translate-x-0.5" />
-        </Link>
+        <div className="mt-12 divide-y divide-[var(--line)] border-y border-[var(--line)]">
+          <EntryLink href="/library" icon={BookmarkCheck} label="未讀收藏" count={`${unreadCount} 張`} />
+          <EntryLink href="/news" icon={Newspaper} label="今日新聞" count={`${newsCount} 則`} />
+        </div>
       </main>
     </>
+  );
+}
+
+/** A one-line way into another section, with how much is waiting there. */
+function EntryLink({ href, icon: Icon, label, count }: { href: string; icon: LucideIcon; label: string; count: string }) {
+  return (
+    <Link href={href} className="group flex min-h-14 items-center gap-3 py-3 text-[15px] font-medium hover:text-[var(--accent)]">
+      <Icon aria-hidden="true" size={18} className="shrink-0 text-[var(--muted)]" />
+      {label}
+      <span className="text-[var(--muted)] tabular-nums">{count}</span>
+      <ArrowRight aria-hidden="true" size={16} className="ml-auto text-[var(--accent)] transition-transform group-hover:translate-x-0.5" />
+    </Link>
   );
 }
 

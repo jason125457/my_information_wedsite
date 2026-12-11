@@ -101,6 +101,10 @@ To deploy from your own machine instead: `npx wrangler login`, then `npm run dep
 
 **Before merging**, apply the migration: `npx supabase db push` (adds `brain_notes`). Otherwise `/notes` and 今天 fail until it exists. Nothing else to set up: the `collect` job already checks out ai-brain with `AI_BRAIN_TOKEN`, and the scheduler already dispatches it every even hour.
 
+## Tool research and 要裝 (2026-12-11)
+
+**Before merging**, apply the migration: `npx supabase db push` (adds `tool_research` and the `to_install` tool status). Otherwise the tools pages and 今天 fail until it exists. The sync runs in the existing `collect` job; nothing else to set up.
+
 ## 5. Collection library (iPhone Shortcut)
 
 One-time setup. Order matters, because `deploy.yml` deploys `main` as soon as it is merged:

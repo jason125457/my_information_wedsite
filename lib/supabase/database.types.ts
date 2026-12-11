@@ -228,6 +228,24 @@ export interface Database {
           synced_at?: string;
         }
       >;
+      tool_research: Table<
+        {
+          item_id: string;
+          slug: string;
+          title: string;
+          verdict: string | null;
+          sections: Json;
+          synced_at: string;
+        },
+        {
+          item_id: string;
+          slug: string;
+          title: string;
+          verdict?: string | null;
+          sections?: Json;
+          synced_at?: string;
+        }
+      >;
       collection_items: Table<
         {
           id: string;

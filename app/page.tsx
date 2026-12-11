@@ -3,23 +3,34 @@ import { redirect } from "next/navigation";
 import { TodayView } from "@/components/today/today-view";
 import { getOptionalAuthenticatedUser } from "@/lib/auth/require-user";
 import { loadFeed } from "@/lib/feed/load-feed";
-import { loadLibrary } from "@/lib/library/load";
+import { loadLibrary, loadResearchVerdicts } from "@/lib/library/load";
 import { DEFAULT_SEARCH, searchLibrary } from "@/lib/library/search";
 import { loadNotes } from "@/lib/notes/load";
 
 export const dynamic = "force-dynamic";
 
 /**
- * 今天, the signed-in home page: what is waiting on the owner (unread library
- * cards; researched tools join in a later phase), the three latest notes, and a
- * one-line way into the news. Signed out, the news section is the home page.
+ * 今天, the signed-in home page: tools waiting on a decision (researched ones
+ * to install or not, unseen ones to try or not), the three latest notes, and
+ * one-line ways into unread library cards and the news. Signed out, the news section is the home page.
  */
 export default async function TodayPage() {
   const { supabase, user } = await getOptionalAuthenticatedUser();
   if (!user) redirect("/news");
 
-  const [items, notes, stories] = await Promise.all([loadLibrary(supabase), loadNotes(supabase, { limit: 3 }), loadFeed(supabase, user.id)]);
-  const unread = searchLibrary(items, DEFAULT_SEARCH);
+  const [items, verdicts, notes, stories] = await Promise.all([
+    loadLibrary(supabase),
+    loadResearchVerdicts(supabase),
+    loadNotes(supabase, { limit: 3 }),
+    loadFeed(supabase, user.id),
+  ]);
+  const tools = items.filter((item) => item.isTool && !item.isArchived);
+  // 研究完 (想試 with research) first, then 未看; each list stays newest first.
+  const pending = [
+    ...tools.filter((item) => item.toolStatus === "want_to_try" && verdicts[item.id]).map((item) => ({ item, verdict: verdicts[item.id] })),
+    ...tools.filter((item) => item.toolStatus === "unseen").map((item) => ({ item })),
+  ];
+  const unreadCount = searchLibrary(items, DEFAULT_SEARCH).length;
 
-  return <TodayView email={user.email} unread={unread} notes={notes} newsCount={stories.length} />;
+  return <TodayView email={user.email} tools={pending} unreadCount={unreadCount} notes={notes} newsCount={stories.length} />;
 }
