@@ -530,7 +530,7 @@ GitHub Actions `collect`：等約 90 秒併批 → 安全抓取網頁 → Gemini
 
 ### 觸發摘要：重用 scheduler Worker
 
-- `wrangler.jsonc` 新增 service binding `SCHEDULER → personal-feed-scheduler`。`/api/inbox` 存好 `queued` 項目後以 `ctx.waitUntil` 呼叫 `SCHEDULER.fetch("/dispatch", {job: "collect"})`，捷徑不必等待。
+- `wrangler.jsonc` 新增 service binding `SCHEDULER → personal-feed-scheduler`。`/api/inbox` 存好 `queued` 項目後以 `ctx.waitUntil` 呼叫 `SCHEDULER.fetch("/dispatch", {job: "collect"})`，捷徑不必等待。工具狀態改成 `to_install`（要裝）時也觸發一次（2026-12-11），讓 ai-brain 幾分鐘內就有這筆；collect 沒有待摘要的連結時不呼叫 Gemini，所以只花 GitHub Actions 時間。
 - **GitHub token 仍只放在 scheduler**，Next.js 不持有任何 GitHub token。scheduler 沒有公開網址（`workers_dev: false`、無 route），只能經 binding 呼叫；即使如此，它的 `fetch` 只接受 `collect`，不能觸發 ingest／digest。
 - 派發失敗只記錄 log。scheduler 每 2 小時派發 ingest 時也一併派發 `collect`，補做漏掉的項目。
 
