@@ -64,6 +64,8 @@ The Worker has no public route (`workers_dev: false`). The web app reaches it on
 
 ## 4. Cloudflare Workers (web app)
 
+**Domain move (2026-12-12):** the main host is now `feed.shuns.fyi` (`APP_URL`, Supabase site URL, GitHub variable `APP_URL`). `feed.shuns.site` stays bound until shuns.site lapses on 2027-01-07 and 308-redirects to `feed.shuns.fyi` through the account-level Cloudflare Bulk Redirect list `shuns_site_to_fyi`. The Supabase change was pushed with `npx supabase config push` on 2026-12-12. The ai-brain markers `<!-- feed.shuns.site:start/end -->` are identifiers other agents rely on and stay as they are.
+
 **Current production setup (2026-10-23):** Worker `personal-feed` on the custom domain `feed.shuns.site` (moved from `www.shuns.site` on 2026-10-26; `www` and the apex now serve the separate portfolio site, repo `jason125457/shuns-site`) (declared in `wrangler.jsonc`), deployed with wrangler from a local checkout. Worker secrets: `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_EMAIL`. Supabase Auth `site_url`, redirect URLs, the 6-digit `otp_length`, and the magic-link email template (`supabase/templates/magic-link.html`, link plus code) are managed in `supabase/config.toml` (`npx supabase config push`).
 
 **Automatic deploys:** `.github/workflows/deploy.yml` runs lint, typecheck, and tests, then builds and deploys on every push to `main`. It needs the repository secret `CLOUDFLARE_API_TOKEN` (created from the "Edit Cloudflare Workers" token template, scoped to this account and the `shuns.site` zone) and the variable `CLOUDFLARE_ACCOUNT_ID`.
@@ -123,7 +125,7 @@ One-time setup. Order matters, because `deploy.yml` deploys `main` as soon as it
 The Shortcut (Shortcuts app on iPhone):
 
 1. New shortcut named 「存到收藏庫」. In its details, turn on **Show in Share Sheet** and accept **URLs** and **Text**.
-2. Add **Get Contents of URL**: URL `https://feed.shuns.site/api/inbox`, Method **POST**, Header `Authorization` = `Bearer ` followed by your token, Request Body **JSON** with key `url` = **Shortcut Input**. (Text input works too: the server finds the link inside it.)
+2. Add **Get Contents of URL**: URL `https://feed.shuns.fyi/api/inbox`, Method **POST**, Header `Authorization` = `Bearer ` followed by your token, Request Body **JSON** with key `url` = **Shortcut Input**. (Text input works too: the server finds the link inside it.)
 3. Add **Get Dictionary Value** `message` from the result, then **Show Notification** with it (「已存到收藏庫」 or 「已經收藏過了」).
 4. Test: share a blog post from Safari. `/library` shows it as 整理中 right away and as a card about 3–4 minutes later (the `collect` run waits ~90 s to batch shares). Share it again: no duplicate. A Threads link stays 等待讀取 until the reader exists.
 

@@ -20,16 +20,13 @@ enabled = true
 port = 54323
 api_url = "http://127.0.0.1"
 
-[inbucket]
-enabled = true
-port = 54324
-
 [auth]
 enabled = true
-site_url = "https://feed.shuns.site"
+site_url = "https://feed.shuns.fyi"
 additional_redirect_urls = [
   "http://127.0.0.1:3000/auth/callback",
   "http://localhost:3000/auth/callback",
+  "https://feed.shuns.fyi/auth/callback",
   "https://feed.shuns.site/auth/callback",
 ]
 jwt_expiry = 3600
