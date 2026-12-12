@@ -64,7 +64,7 @@ The Worker has no public route (`workers_dev: false`). The web app reaches it on
 
 ## 4. Cloudflare Workers (web app)
 
-**Domain move (2026-12-12):** the main host is now `feed.shuns.fyi` (`APP_URL`, Supabase site URL, GitHub variable `APP_URL`). `feed.shuns.site` keeps serving until shuns.site lapses on 2027-01-07. The ai-brain markers `<!-- feed.shuns.site:start/end -->` are identifiers other agents rely on and stay as they are.
+**Domain move (2026-12-12):** the main host is now `feed.shuns.fyi` (`APP_URL`, Supabase site URL, GitHub variable `APP_URL`). `feed.shuns.site` stays bound until shuns.site lapses on 2027-01-07 and 308-redirects to `feed.shuns.fyi` through the account-level Cloudflare Bulk Redirect list `shuns_site_to_fyi`. The Supabase change was pushed with `npx supabase config push` on 2026-12-12. The ai-brain markers `<!-- feed.shuns.site:start/end -->` are identifiers other agents rely on and stay as they are.
 
 **Current production setup (2026-10-23):** Worker `personal-feed` on the custom domain `feed.shuns.site` (moved from `www.shuns.site` on 2026-10-26; `www` and the apex now serve the separate portfolio site, repo `jason125457/shuns-site`) (declared in `wrangler.jsonc`), deployed with wrangler from a local checkout. Worker secrets: `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_EMAIL`. Supabase Auth `site_url`, redirect URLs, the 6-digit `otp_length`, and the magic-link email template (`supabase/templates/magic-link.html`, link plus code) are managed in `supabase/config.toml` (`npx supabase config push`).
 
