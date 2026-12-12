@@ -23,15 +23,15 @@
   ],
   "routes": [
     { "pattern": "feed.shuns.site", "custom_domain": true },
-    // shuns.fyi replaces shuns.site (which lapses 2027-01-07). Both hosts serve the app
-    // until APP_URL and the Supabase redirect URLs move to feed.shuns.fyi.
+    // feed.shuns.fyi is the main host (APP_URL). feed.shuns.site keeps serving until
+    // shuns.site lapses on 2027-01-07; drop that route then.
     { "pattern": "feed.shuns.fyi", "custom_domain": true }
   ],
   // Non-secret runtime values. Secrets (SUPABASE_SERVICE_ROLE_KEY,
   // ALLOWED_EMAIL, INBOX_TOKEN) are set with `wrangler secret put` and never committed.
   // NEXT_PUBLIC_* values are inlined at build time from the build environment.
   "vars": {
-    "APP_URL": "https://feed.shuns.site"
+    "APP_URL": "https://feed.shuns.fyi"
   },
   "observability": {
     "enabled": true
