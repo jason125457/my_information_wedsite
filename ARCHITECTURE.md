@@ -545,6 +545,13 @@ GitHub Actions `collect`：等約 90 秒併批 → 安全抓取網頁 → Gemini
 - 筆記同步（2026-12-10）：同一個 collect run 在 ai-brain 同步之後，`npm run job:sync-notes` 反方向把 ai-brain 的 `library/podcasts/`、`library/books/` 寫進 `brain_notes`（`lib/notes/parse.ts` 解析），`library/research/` 寫進 `tool_research`（2026-12-11，`lib/notes/research.ts` 解析）。全部 upsert、ai-brain 已刪除的就刪掉；找不到 `library/` 就失敗，不會清空資料表）。scheduler 每個偶數小時都會派 collect，所以筆記約 2 小時內出現在網站上。獨立一個步驟，失敗不影響收藏同步；log 只印筆記與研究的寫入數、刪除數、略過數。
 - 摘要用 `GEMINI_MODEL_QUALITY`、`prompts/collect.ts`、zod schema 驗證。可能與 ingest 同時執行而共用每分鐘額度，429 由既有重試處理。沒有工作時不寫 `job_runs`；有工作時寫入 `job_type = 'library_collect'`，顯示在 `/settings/jobs`。
 
+### GitHub 每週 5 個（2026-12-12）
+
+- 來源：GitHub 官方 Search API（`/search/repositories`），不爬 Trending 頁。每個 topic（`claude-code`、`claude-skills`、`agent-skills`、`mcp`、`ai-agents`）各查一次：最近 30 天建立、至少 50 星、依星數排序。Actions 用內建的 `GITHUB_TOKEN`，不需要新的 secret。
+- `weekly` job 在週報之後跑 `scripts/github-tools.ts`：合併去重、排除收藏裡已有的 repo，最多 40 個候選交給 Gemini（`GEMINI_MODEL_FAST`，一週一次請求），依 Shun 已有的工具和狀態挑最多 5 個、各附一句理由；結構化輸出經 zod 驗證，只接受候選清單裡的名字。
+- 挑中的存成一般收藏卡：`platform = github`、`source = github`（migration `202612120001`）、`status = queued`、`user_note = 「GitHub 本週推薦：理由」`。下一次 collect（約 2 小時內）照一般連結讀頁面、摘要、判斷是不是工具，所以會以「未看」出現在今天頁的待處理和工具頁，並同步到 ai-brain。
+- 冪等：6 天內已經存過 `source = github` 的卡片就跳過整週；同一個 repo 靠 `canonical_url` 唯一不重複。一個 topic 查詢失敗只記錄、不影響其他 topic。Log 只印數量。
+
 ### X 貼文：官方 oEmbed（2026-12-06）
 
 - `lib/library/x-oembed.ts`：只接受 x.com／twitter.com（含 www.／mobile.／m.）的單則貼文網址（`/<帳號>/status/<id>`、`/i/web/status/<id>`），其他 X 網址不連線，直接 `needs_content / x_unreadable`。

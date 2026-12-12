@@ -350,4 +350,4 @@ type CollectionPlatform =
 
 type CollectionStatus = "queued" | "needs_render" | "needs_content" | "ready" | "dead" | "failed";
 
-type CollectionSource = "shortcut" | "muse" | "import" | "rss" | "manual";
+type CollectionSource = "shortcut" | "muse" | "import" | "rss" | "manual" | "github";

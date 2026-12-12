@@ -39,6 +39,14 @@ describe("collection library migration", () => {
     expect(tools).not.toMatch(/to anon/);
   });
 
+  it("allows GitHub weekly picks as a card source", () => {
+    const github = readFileSync(
+      fileURLToPath(new URL("../supabase/migrations/202612120001_github_weekly_source.sql", import.meta.url)),
+      "utf8",
+    );
+    expect(github).toContain("source in ('shortcut', 'muse', 'import', 'rss', 'manual', 'github')");
+  });
+
   it("prevents duplicate shares of the same canonical URL", () => {
     expect(migration).toContain("unique (profile_id, canonical_url)");
   });
