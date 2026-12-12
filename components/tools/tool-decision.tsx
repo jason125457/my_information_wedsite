@@ -6,10 +6,13 @@ import { setLibraryToolStatus } from "@/app/actions/library";
 import { toolStatusLabels, type ToolStatus } from "@/lib/library/taxonomy";
 import { cn } from "@/lib/utils";
 
-/** The decisions that move a tool along 未看 → 想試 → 要裝 → 已安裝; the full status list stays on the /tools card. */
+/**
+ * The decisions that move a tool along 未看 → 想試 → 要裝 → 已安裝; the full status list stays on the /tools card.
+ * 已安裝 is offered early too, for tools already installed some other way, so they leave 今天.
+ */
 const nextSteps: Record<ToolStatus, ToolStatus[]> = {
-  unseen: ["want_to_try", "not_needed"],
-  want_to_try: ["to_install", "not_needed"],
+  unseen: ["want_to_try", "not_needed", "installed"],
+  want_to_try: ["to_install", "not_needed", "installed"],
   to_install: ["installed", "not_needed"],
   installed: ["tried_bad"],
   not_needed: ["want_to_try"],
