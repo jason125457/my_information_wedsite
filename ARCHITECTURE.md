@@ -507,7 +507,7 @@ personal-feed/
 ```text
 iPhone 分享 ─▶ POST /api/inbox（Bearer INBOX_TOKEN）─▶ collection_items
                  │ 一般網頁、X → queued，並經 service binding 請 scheduler 派發 collect
-                 │ Threads／FB／IG → needs_render（等讀取器）
+                 │ Threads／FB／IG → needs_render（等讀取器，2026-12-15 起是 Muse）
                  │ 小紅書／YouTube → needs_content
                  ▼
 GitHub Actions `collect`：等約 90 秒併批 → 安全抓取網頁 → Gemini 批次摘要 → ready
@@ -562,7 +562,7 @@ GitHub Actions `collect`：等約 90 秒併批 → 安全抓取網頁 → Gemini
 
 ### Threads 讀取器端點（P2，2026-12-05）
 
-讀取器在使用者的 Debian 主機上執行（另一個 repo），只主動連出來領工作。Feed 這邊提供兩支端點，皆以 `Authorization: Bearer <READER_TOKEN>` 驗證（SHA-256 後固定時間比對）：
+讀取器只主動連出來領工作。2026-12-15 起由 Muse（雲端代理）執行，每 2 小時一輪；之前是使用者 Debian 主機上的 `threads-reader`（另一個 repo，已退役，見下方政策界線）。Feed 這邊提供兩支端點，皆以 `Authorization: Bearer <READER_TOKEN>` 驗證（SHA-256 後固定時間比對）：
 
 - `READER_TOKEN` 與 `INBOX_TOKEN` **是兩支不同的 secret**：讀取器 token 外洩不能塞連結，捷徑 token 外洩不能冒充讀取器。未設定 `READER_TOKEN`，或與 `INBOX_TOKEN` 相同時，兩支端點回 503。
 - `GET /api/inbox/pending?limit=N`（預設 5、上限 10）：`status = needs_render`、`raw_text is null`、`attempts < 3`、平台為 Threads／Facebook／Instagram（與讀取器的允許名單一致），由舊到新。**只回 `id` 與 `url`**，讀取器看不到摘要、筆記或其他欄位。
@@ -584,15 +584,18 @@ GitHub Actions `collect`：等約 90 秒併批 → 安全抓取網頁 → Gemini
 
 `needs_content` 與 `needs_render` 的卡片有「貼上內容」文字框。Server action `submitLibraryText` 驗證登入與 `ALLOWED_EMAIL`、id 為 uuid、文字 1～20,000 字，再以 service role 寫入 `raw_text`、`raw_text_received_at`，狀態設為 `needs_render`、`status_reason = pasted_text`、**`attempts` 歸零**（讀取器失敗 3 次的項目 `attempts = 3`，不歸零 collect 不會撈），然後請 scheduler 派發 collect。只對 owner 自己、且狀態為上述兩種的項目生效。貼上的文字若 24 小時內沒被整理而被清掉，非 Threads／FB／IG 的項目會退回 `needs_content`（`pasted_text_expired`），不會被交給讀取器。
 
-### Threads 讀取器的政策界線（已決定）
+### 讀取器的政策界線（2026-12-15 修訂）
 
-Threads 的單篇貼文要靠瀏覽器渲染才讀得到。讀取器必須遵守：
+Threads／IG／FB 的單篇貼文登出狀態下常常讀不到或讀不完整。**2026-12-15 使用者決定**：讀取器改由 Muse 用使用者本人的帳號，透過 Muse 內建的 Threads／Instagram／Facebook connector **唯讀**讀取，取代原本「只讀登出狀態」的界線。讀取器必須遵守：
 
-- **只讀登出狀態下公開可見的內容**；不登入、不帶 cookie、不保存 session。
-- 頁面出現登入牆就回報 `login_wall` 並停止該筆，不嘗試繞過；不規避 anti-bot、速率限制或其他存取限制。
-- 低頻率：兩篇之間間隔數十秒、每日有上限，連續失敗就退避。
-- 只擷取主文與頁面上可見的前幾則留言，交給摘要後即丟棄；留言只保存改寫後的精華，不記暱稱。
-- 讀取器主動對外連線領工作，不開放任何對外埠；使用與 `INBOX_TOKEN` 分開、權限最小的 `READER_TOKEN`。
-- 只開啟允許名單網域（Threads、Facebook、Instagram），轉址目標也要在名單內。
+- **只讀不寫**：不按讚、不留言、不追蹤、不開私訊；只讀分享進收藏的那一則公開貼文，不讀私人帳號內容或私訊。
+- **低頻率**：每 2 小時一輪、每輪最多 10 張、每張間隔數秒、每天最多 30 張。遇到 429 或平台對帳號的警告就停掉整輪、不重試，通知使用者決定。
+- 只擷取主文、作者、發文日期與前幾則留言；影片另附畫面文字與內容描述。全部只放在 `raw_text` 交給摘要，摘要後清空；留言只保存改寫後的精華，不記暱稱。不回傳讚數。
+- 讀取器主動對外連線領工作，不開放任何對外埠；使用與 `INBOX_TOKEN` 分開、權限最小的 `READER_TOKEN`，token 只存在 Muse 的安全連接設定，不寫進檔案或對話。
+- 只處理 Threads、Facebook、Instagram 的連結（與 `/api/inbox/pending` 的平台名單一致）。
+- 同一時間只能有一個讀取器在跑，兩個同時領工作會重複讀取、加重帳號負擔。
+- 執行細節、出事怎麼停、怎麼改回 Debian：見私人 ai-brain 的 `projects/feed-reader-brief.md`。
 
-讀取器上線前，這些連結停在 `needs_render`，使用者可以用「貼上內容」補救。
+**舊做法（2026-12-05～12-15，已退役）**：Debian 上的 `threads-reader`（無頭 Chromium、登出、不帶 cookie、登入牆只回報不繞過、不規避 anti-bot、兩篇間隔數十秒）。2026-12-12 起因為設定還指向舊網域，轉址丟掉 `Authorization` 而一直 401；2026-12-15 timer 已停用，檔案暫時保留。改回登出路線時，這一節也要改回登出限定的版本。
+
+讀取器沒在跑的時候，這些連結停在 `needs_render`，使用者可以用「貼上內容」補救。
