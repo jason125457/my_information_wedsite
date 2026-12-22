@@ -26,21 +26,7 @@ Use Next.js, TypeScript, App Router, Tailwind CSS, shadcn/ui, Supabase PostgreSQ
 
 ## Implementation Strategy
 
-Work incrementally and keep the project runnable after every major phase. Preferred order:
-
-1. Project foundation
-2. Database migrations
-3. Authentication
-4. Feed UI with seeded mock data
-5. Source collectors
-6. AI classification and ranking
-7. Deduplication
-8. Real Feed
-9. User states
-10. Daily Digest
-11. LINE notification
-12. Discovery
-13. Weekly Review
+Work incrementally and keep the project runnable after every major phase.
 
 ## UI Principles
 
@@ -160,17 +146,3 @@ A feature is complete when:
 6. Documentation is updated.
 7. The UI remains usable on desktop and mobile.
 
-## First Codex Task
-
-Read `PRODUCT.md`, `ARCHITECTURE.md`, and `AGENTS.md`, then:
-
-1. Create a short implementation plan.
-2. Scaffold the Next.js project.
-3. Add Supabase integration.
-4. Add database migrations for the initial data model and RLS.
-5. Build the Feed UI using seeded mock data.
-6. Implement single-user Magic Link authentication restricted by `ALLOWED_EMAIL`.
-7. Add tests for the initial data model and critical access rules.
-8. Update `README.md` with verified local setup instructions.
-
-Do not implement every external source integration in the first task. Complete and verify the first vertical slice before continuing to ingestion.
