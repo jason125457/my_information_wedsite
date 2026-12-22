@@ -51,7 +51,8 @@ export function LibraryCard({ item, verdict }: { item: LibraryItem; verdict?: st
   const canPaste = (status === "needs_content" || status === "needs_render") && statusReason !== "pasted_text";
   const hasDetails = item.keyPoints.length > 0 || item.commentHighlights.length > 0;
 
-  function onOpen() {
+  /** Opening the original or the key points both count as reading the card. */
+  function markRead() {
     if (readAt) return;
     setReadAt(new Date().toISOString());
     startTransition(async () => {
@@ -117,7 +118,9 @@ export function LibraryCard({ item, verdict }: { item: LibraryItem; verdict?: st
     <article
       className={cn(
         "flex min-w-0 flex-col gap-3 rounded-2xl border bg-[var(--surface)] px-4 pt-4 pb-2 [overflow-wrap:anywhere] sm:px-5 sm:pb-3",
-        readAt || archived ? "border-[var(--line)] opacity-70" : "border-[var(--line)]",
+        "border-[var(--line)]",
+        // Not dimmed while its key points are open: they are being read.
+        (readAt && !expanded) || archived ? "opacity-70" : null,
       )}
     >
       <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
@@ -133,7 +136,7 @@ export function LibraryCard({ item, verdict }: { item: LibraryItem; verdict?: st
       </div>
 
       <h3 className="font-serif text-[19px] leading-[1.42] font-bold text-[var(--ink)]">
-        <a href={item.url} target="_blank" rel="noreferrer" onClick={onOpen} className="decoration-[var(--line-strong)] underline-offset-4 hover:underline">
+        <a href={item.url} target="_blank" rel="noreferrer" onClick={markRead} className="decoration-[var(--line-strong)] underline-offset-4 hover:underline">
           {item.title ?? item.url}
         </a>
       </h3>
@@ -236,7 +239,10 @@ export function LibraryCard({ item, verdict }: { item: LibraryItem; verdict?: st
           <button
             type="button"
             aria-expanded={expanded}
-            onClick={() => setExpanded((value) => !value)}
+            onClick={() => {
+              setExpanded(!expanded);
+              if (!expanded) markRead();
+            }}
             className="-ml-1 inline-flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-[var(--accent)]"
           >
             {expanded ? "收合重點" : "看重點"}
@@ -283,7 +289,7 @@ export function LibraryCard({ item, verdict }: { item: LibraryItem; verdict?: st
           href={item.url}
           target="_blank"
           rel="noreferrer"
-          onClick={onOpen}
+          onClick={markRead}
           className={cn(buttonVariants({ variant: "primary", size: "sm" }), "mr-auto h-11 px-5")}
         >
           查看原文

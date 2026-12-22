@@ -13,8 +13,8 @@ export interface PendingTool {
 }
 
 /**
- * 待處理 on 今天: tools waiting on a decision, researched ones (要裝？) first,
- * then unseen ones (想試？). Each row opens the tool page with the research
+ * 待處理 on 今天: tools waiting on a decision, researched ones first with their
+ * conclusion, then the rest. Each row opens the tool page with the research
  * and the buttons. Unread articles are not decisions and are not listed here.
  */
 export function PendingList({ tools }: { tools: PendingTool[] }) {

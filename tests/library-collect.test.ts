@@ -185,6 +185,20 @@ describe("library collect job", () => {
     expect(store.jobs[0].result?.status).toBe("partial");
   });
 
+  it("sends a whole batch back once when one card is garbled, then judges each card alone", async () => {
+    // Real garbled output (2026-12-15): only one of the two cards has rare characters.
+    const garbled = { ...goodSummary, title: "第一集吉他合弦進行", summary: "這殿短片改造了一段儒日的吉他合弦進行教學。畫面以近景展猺左手揎案與右手擎弦。同時在畫面上显示合弦名稱與圖表。", why_saved: "用於學習和建纂儀爹的吉他合弦進行。" };
+    const store = new MemoryCollectStore([item("a"), item("b")]);
+    const ai = summarizer((input) => (input.url.endsWith("/a") ? garbled : goodSummary));
+    const deps = { store, summarizer: ai, fetchPage: async () => page("text") };
+
+    await runCollect(deps);
+    expect([store.get("a"), store.get("b")].map((row) => [row.status, row.attempts])).toEqual([["queued", 1], ["queued", 1]]);
+
+    await runCollect(deps);
+    expect([store.get("a").status, store.get("b").status]).toEqual(["ready", "ready"]);
+  });
+
   it("counts an AI error against every item in the batch", async () => {
     const store = new MemoryCollectStore([item("a"), item("b")]);
     const outcome = await runCollect({

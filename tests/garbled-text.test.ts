@@ -32,6 +32,7 @@ describe("looksGarbled", () => {
   it("does not flag simplified Chinese or short / non-Chinese text", () => {
     expect(looksGarbled("英伟达发布新一代芯片，推理性能大幅提升")).toBe(false);
     expect(looksGarbled("OpenAI releases a new model")).toBe(false);
+    expect(looksGarbled("信用卡現金回饋比較與挑選方法")).toBe(false);
     expect(looksGarbled("")).toBe(false);
     expect(looksGarbled("黃仁勹")).toBe(false); // under 8 CJK characters
   });

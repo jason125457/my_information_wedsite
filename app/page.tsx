@@ -10,8 +10,8 @@ import { loadNotes } from "@/lib/notes/load";
 export const dynamic = "force-dynamic";
 
 /**
- * 今天, the signed-in home page: tools waiting on a decision (researched ones
- * to install or not, unseen ones to try or not), the three latest notes, and
+ * 今天, the signed-in home page: tools waiting on a decision (想試 ones to
+ * install or not, unseen ones to try or not, with the research conclusion), the three latest notes, and
  * one-line ways into unread library cards and the news. Signed out, the news section is the home page.
  */
 export default async function TodayPage() {
@@ -25,10 +25,12 @@ export default async function TodayPage() {
     loadFeed(supabase, user.id),
   ]);
   const tools = items.filter((item) => item.isTool && !item.isArchived);
-  // 研究完 (想試 with research) first, then 未看; each list stays newest first.
+  // 想試 with research first, then 未看 with research, then the rest; each list stays newest first.
+  const unseen = tools.filter((item) => item.toolStatus === "unseen").map((item) => ({ item, verdict: verdicts[item.id] }));
   const pending = [
     ...tools.filter((item) => item.toolStatus === "want_to_try" && verdicts[item.id]).map((item) => ({ item, verdict: verdicts[item.id] })),
-    ...tools.filter((item) => item.toolStatus === "unseen").map((item) => ({ item })),
+    ...unseen.filter(({ verdict }) => verdict),
+    ...unseen.filter(({ verdict }) => !verdict),
   ];
   const unreadCount = searchLibrary(items, DEFAULT_SEARCH).length;
 
