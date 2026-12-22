@@ -25,7 +25,7 @@ export interface DailyMessageParts {
 }
 
 /** Colours of the LINE menu picture (assets/line/menu.svg). */
-const COLOR = { dark: "#123a35", cream: "#fdf3d8", accent: "#1f6a5c", ink: "#17332e", muted: "#5b716c", line: "#d5e3d6", panel: "#e6efe6" };
+const COLOR = { dark: "#123a35", cream: "#fdf3d8", accent: "#1f6a5c", ink: "#17332e", muted: "#5b716c", line: "#e8dfca", panel: "#fbf0d6" };
 
 const text = (value: string, style: object = {}) => ({ type: "text", text: value, wrap: true, size: "sm", color: COLOR.ink, ...style });
 const heading = (value: string) => text(value, { size: "xs", weight: "bold", color: COLOR.accent });
