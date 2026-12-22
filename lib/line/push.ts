@@ -1,22 +1,29 @@
-export interface LineMessage {
+/** A Flex Message: LINE draws `contents`; `altText` is what the notification shows. */
+export interface FlexMessage {
+  type: "flex";
+  altText: string;
+  contents: object;
+}
+
+export interface LinePush {
   accessToken: string;
   targetUserId: string;
-  text: string;
+  message: FlexMessage;
   /** A UUID. LINE accepts one request per key for 24 hours. */
   retryKey?: string;
 }
 
-export async function sendLineMessage(message: LineMessage, fetchImplementation: typeof fetch = fetch) {
+export async function sendLineMessage(push: LinePush, fetchImplementation: typeof fetch = fetch) {
   const response = await fetchImplementation("https://api.line.me/v2/bot/message/push", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${message.accessToken}`,
+      Authorization: `Bearer ${push.accessToken}`,
       "Content-Type": "application/json",
-      ...(message.retryKey ? { "X-Line-Retry-Key": message.retryKey } : {}),
+      ...(push.retryKey ? { "X-Line-Retry-Key": push.retryKey } : {}),
     },
     body: JSON.stringify({
-      to: message.targetUserId,
-      messages: [{ type: "text", text: message.text }],
+      to: push.targetUserId,
+      messages: [push.message],
     }),
   });
 

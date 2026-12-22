@@ -154,3 +154,4 @@ The reader runs on your own Debian host (separate repository) and only calls out
 
 LINE is optional. Without it the digest is still created and the job succeeds with `lineSkipped: "not_configured"`.
 To check the secrets without waiting for 22:00, run the `Scheduled jobs` workflow with job `line`: it resends the latest digest's message.
+Job `line-menu` puts the picture menu in the chat; run it once, and again after changing `assets/line/menu.png`. `LINE_CHORDS_URL` (optional) is where its 和弦 button goes.

@@ -107,9 +107,9 @@ export async function generateDailyDigest(now = new Date()): Promise<DailyDigest
           date,
           storyIds: selection.map((story) => story.id),
         });
-        const text = buildDailyMessage(parts);
-        if (text) {
-          await sendLineMessage({ ...line, text, retryKey: digest.id });
+        const message = buildDailyMessage(parts);
+        if (message) {
+          await sendLineMessage({ ...line, message, retryKey: digest.id });
           lineNotified = true;
           lineNote = parts.note?.slug;
         }
