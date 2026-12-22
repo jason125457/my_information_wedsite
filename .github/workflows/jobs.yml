@@ -14,7 +14,7 @@ on:
       job:
         description: Job to run
         type: choice
-        options: [ingest, digest, weekly, collect, line]
+        options: [ingest, digest, weekly, collect, line, line-menu]
         default: ingest
 
 # Runs queue instead of overlapping, so a digest dispatched right after an
@@ -22,9 +22,9 @@ on:
 # run and a newer one replaces it, so the collection-library `collect` job
 # (dispatched on every shared link) has its own group: it must never displace
 # a pending digest, and bursts of shares collapse into one pending run. The
-# manual `line` test has its own group for the same reason.
+# manual `line` and `line-menu` jobs have their own group for the same reason.
 concurrency:
-  group: ${{ inputs.job == 'collect' && 'library-collect' || inputs.job == 'line' && 'line-message' || 'scheduled-jobs' }}
+  group: ${{ inputs.job == 'collect' && 'library-collect' || startsWith(inputs.job, 'line') && 'line-message' || 'scheduled-jobs' }}
   cancel-in-progress: false
 
 permissions:
@@ -45,6 +45,7 @@ jobs:
       APP_URL: ${{ vars.APP_URL }}
       LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
       LINE_TARGET_USER_ID: ${{ secrets.LINE_TARGET_USER_ID }}
+      LINE_CHORDS_URL: ${{ secrets.LINE_CHORDS_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -78,6 +79,11 @@ jobs:
       - name: Send the LINE message again
         if: inputs.job == 'line'
         run: npm run job:line-message
+
+      # Manual only: run after changing assets/line/menu.png or the menu's links.
+      - name: Publish the LINE menu
+        if: inputs.job == 'line-menu'
+        run: npm run job:line-menu
 
       - name: Summarize collection library links
         if: inputs.job == 'collect'

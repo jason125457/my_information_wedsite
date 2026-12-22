@@ -402,9 +402,11 @@ Known／Discovery 的 80／20 以每日結果為目標，不要求每次 refresh
 
 `/api/line/webhook` 僅用於簽章驗證、LINE webhook verification 與首次取得／綁定 `userId`。目前未實作，也不需要：推送只用固定的 `LINE_TARGET_USER_ID`，它在 LINE Developers Console 的 Basic settings 就看得到。
 
-Digest 完成後推送一則文字訊息（`lib/line/daily-message.ts`，內容見 PRODUCT §20）。工具用日期輪流，不存狀態；推送過的筆記記在該次 `job_runs.metadata.lineNote`，下次不重複。訊息含私人收藏與筆記，因此不寫進 Actions log。
+Digest 完成後推送一則 Flex Message 卡片（`lib/line/daily-message.ts`，內容見 PRODUCT §20）。工具用日期輪流，不存狀態；推送過的筆記記在該次 `job_runs.metadata.lineNote`，下次不重複。訊息含私人收藏與筆記，因此不寫進 Actions log。
 
-手動測試：`gh workflow run jobs.yml -f job=line` 會把最新一期 Digest 的訊息再送一次；本機 `npm run job:line-message -- --print` 只印出內容、不送出。
+圖文選單（`lib/line/rich-menu.ts`）：圖是 `assets/line/menu.png`（2500×1686，上限 1 MB；`menu.svg` 是原稿，需有 Noto Serif TC／Noto Sans TC 字型才能重新輸出）。改圖或連結後執行 `gh workflow run jobs.yml -f job=line-menu`：建立新選單、設為預設，再刪掉同名（`personal-feed`）的舊選單，可重複執行。「和弦」的網址在 secret `LINE_CHORDS_URL`，未設定時改連吉他收藏。
+
+手動測試：`gh workflow run jobs.yml -f job=line` 會把最新一期 Digest 的訊息再送一次；本機 `npm run job:line-message -- --print` 只印出卡片 JSON、不送出。
 
 LINE 發送失敗要寫入 job log，但不回滾已成功產生的 Digest。
 

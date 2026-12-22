@@ -1,6 +1,6 @@
 /**
  * Sends the message of the latest Daily Digest to LINE again, to check the LINE
- * settings without waiting for 22:00. With --print it only prints the text and
+ * settings without waiting for 22:00. With --print it only prints the card and
  * needs no LINE settings; never use --print in Actions, whose logs are public.
  */
 import { buildDailyMessage, loadDailyMessageParts } from "@/lib/line/daily-message";
@@ -23,16 +23,16 @@ async function main() {
   if (error) throw new Error(`Unable to load the latest digest: ${error.message}`);
 
   const links = digest.digest_stories as unknown as { story_id: string; position: number }[];
-  const text = buildDailyMessage(
+  const message = buildDailyMessage(
     await loadDailyMessageParts(supabase, {
       appUrl: process.env.APP_URL ?? "http://localhost:3000",
       date: digest.date,
       storyIds: links.sort((first, second) => first.position - second.position).map((link) => link.story_id),
     }),
   );
-  if (printOnly) return console.log(text);
-  if (!text) return console.log("Nothing to send.");
-  await sendLineMessage({ ...line!, text });
+  if (printOnly) return console.log(JSON.stringify(message, null, 2));
+  if (!message) return console.log("Nothing to send.");
+  await sendLineMessage({ ...line!, message });
   console.log("LINE accepted the message.");
 }
 

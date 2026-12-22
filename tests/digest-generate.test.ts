@@ -133,7 +133,7 @@ describe("daily digest LINE handling", () => {
     expect(result.lineNotified).toBe(true);
     expect(jobUpdates.at(-1)!.status).toBe("succeeded");
     expect(pushMock).toHaveBeenCalledWith(expect.objectContaining({ targetUserId: "U1", retryKey: "digest-1" }));
-    expect(pushMock.mock.calls[0][0].text).toContain("https://news.example.com/s1");
+    expect(JSON.stringify(pushMock.mock.calls[0][0].message)).toContain("https://news.example.com/s1");
   });
 
   it("sends the newest unsent note and records it, even without news", async () => {
@@ -153,7 +153,7 @@ describe("daily digest LINE handling", () => {
     const result = await generateDailyDigest(new Date("2026-11-14T14:00:00Z"));
 
     expect(result.lineNotified).toBe(true);
-    expect(pushMock.mock.calls[0][0].text).toContain("新筆記：New");
+    expect(pushMock.mock.calls[0][0].message.altText).toContain("新筆記 New");
     expect(jobUpdates.at(-1)!.metadata).toMatchObject({ lineNote: "podcasts/new" });
   });
 
@@ -170,9 +170,8 @@ describe("daily digest LINE handling", () => {
 
     await generateDailyDigest(new Date("2026-11-14T14:00:00Z"));
 
-    const text = pushMock.mock.calls[0][0].text;
-    expect(text).toContain("1. Title s3");
-    expect(text).toContain("2. Title s0");
+    const text = JSON.stringify(pushMock.mock.calls[0][0].message);
+    expect(text.match(/Title s\d/g)!.slice(0, 3)).toEqual(["Title s3", "Title s3", "Title s0"]); // the alt text leads with s3 too
     expect(text).toContain("還有 2 則");
     expect(text).not.toContain("same-topic");
   });
