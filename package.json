@@ -16,6 +16,7 @@
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf:build": "opennextjs-cloudflare build",
+    "job:line-message": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/line-message.ts",
     "job:backfill-images": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/backfill-images.ts",
     "job:backfill-key-points": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/backfill-key-points.ts",
     "job:backfill-tools": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx scripts/backfill-tools.ts",
