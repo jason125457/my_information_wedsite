@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isWaiting } from "@/lib/library/tidy";
 import type { FlexMessage } from "@/lib/line/push";
 import { externalLink } from "@/lib/line/rich-menu";
 import type { createAdminClient } from "@/lib/supabase/admin";
@@ -163,16 +164,17 @@ async function loadNews(supabase: AdminClient, ids: string[]): Promise<DailyMess
     .map((story) => ({ title: story.title, summary: story.summary, url: story.primary_url }));
 }
 
-/** A researched tool the owner has not decided on: the same ones 今天 lists. */
+/** One of the tools waiting for a decision: the same batch 今天 lists. */
 async function loadTool(supabase: AdminClient, date: string): Promise<DailyMessageParts["tool"]> {
-  const { data: tools, error } = await supabase
+  const { data: offered, error } = await supabase
     .from("collection_items")
-    .select("id,tool_name")
+    .select("id,tool_name,tool_status,tool_status_at,tool_offered_at")
     .eq("is_tool", true)
     .eq("is_archived", false)
-    .in("tool_status", ["unseen", "want_to_try"])
+    .not("tool_offered_at", "is", null)
     .order("created_at", { ascending: false });
   if (error) throw new Error(`Unable to load LINE tool: ${error.message}`);
+  const tools = offered.filter((row) => isWaiting({ toolStatus: row.tool_status, toolStatusAt: row.tool_status_at, toolOfferedAt: row.tool_offered_at }));
   if (!tools.length) return undefined;
 
   const { data: research, error: researchError } = await supabase

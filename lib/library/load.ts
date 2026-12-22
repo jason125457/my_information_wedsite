@@ -8,7 +8,7 @@ import type { NoteSection } from "@/lib/notes/parse";
 import type { Database } from "@/lib/supabase/database.types";
 
 const columns =
-  "id,url,platform,author,title,summary,key_points,comment_highlights,why_saved,topic,format,tags,status,status_reason,user_note,posted_at,created_at,read_at,is_archived,is_tool,tool_name,tool_status";
+  "id,url,platform,author,title,summary,key_points,comment_highlights,why_saved,topic,format,tags,status,status_reason,user_note,posted_at,created_at,read_at,is_archived,is_tool,tool_name,tool_status,tool_status_at,tool_offered_at,tool_status_note";
 
 type Row = Database["public"]["Tables"]["collection_items"]["Row"];
 
@@ -78,5 +78,8 @@ function toItem(row: SelectedRow): LibraryItem {
     isTool: row.is_tool,
     toolName: row.tool_name,
     toolStatus: row.tool_status,
+    toolStatusAt: row.tool_status_at,
+    toolOfferedAt: row.tool_offered_at,
+    toolStatusNote: row.tool_status_note,
   };
 }

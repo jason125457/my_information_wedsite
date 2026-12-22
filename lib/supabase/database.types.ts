@@ -278,6 +278,9 @@ export interface Database {
           is_tool: boolean;
           tool_name: string | null;
           tool_status: ToolStatus;
+          tool_status_at: string;
+          tool_offered_at: string | null;
+          tool_status_note: string | null;
         },
         {
           id?: string;
@@ -310,6 +313,9 @@ export interface Database {
           is_tool?: boolean;
           tool_name?: string | null;
           tool_status?: ToolStatus;
+          tool_status_at?: string;
+          tool_offered_at?: string | null;
+          tool_status_note?: string | null;
         }
       >;
     };

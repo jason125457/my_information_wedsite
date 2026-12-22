@@ -26,6 +26,15 @@ describe("parseResearch", () => {
     expect(research?.sections[4].body).toBe(`2026-12-07；研究時狀態：想試；對應卡片：library/feed/${id}.md`);
   });
 
+  it("reads what the note advises, and leaves the tool to the owner otherwise", () => {
+    const advise = (line: string) => parseResearch("sample.md", `# Title\n- 建議狀態：${line}`)?.suggestion;
+    expect(advise("不需要——只有 macOS 版")).toEqual({ isTool: true, reason: "只有 macOS 版" });
+    expect(advise("不是工具——玩法文章")).toEqual({ isTool: false, reason: "玩法文章" });
+    expect(advise("留給 Shun 決定")).toBeNull();
+    expect(advise("不需要")).toBeNull();
+    expect(parseResearch("sample-tool.md", note)?.suggestion).toBeNull();
+  });
+
   it("keeps research without a card link, with its URLs for matching", () => {
     const research = parseResearch("sample.md", "# Title\n- 來源：X 貼文\n- 原文連結：https://x.com/a/status/1\n- Repo：`https://github.com/a/b`");
     expect(research).toMatchObject({ itemId: null, urls: ["https://x.com/a/status/1", "https://github.com/a/b"] });

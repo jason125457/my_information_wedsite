@@ -10,12 +10,15 @@ import type { NoteSummary } from "@/lib/notes/load";
 export function TodayView({
   email,
   tools,
+  hasNextBatch,
   unreadCount,
   notes,
   newsCount,
 }: {
   email?: string;
   tools: PendingTool[];
+  /** More researched tools are queued behind this batch. */
+  hasNextBatch: boolean;
   unreadCount: number;
   notes: NoteSummary[];
   newsCount: number;
@@ -31,7 +34,7 @@ export function TodayView({
           <p className="mt-2 text-sm text-[var(--muted)]">{date}</p>
         </header>
 
-        <PendingList tools={tools} />
+        <PendingList tools={tools} hasNextBatch={hasNextBatch} />
 
         <section aria-labelledby="notes-heading" className="mt-12">
           <SectionHeading id="notes-heading" title="最新筆記" />

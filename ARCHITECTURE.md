@@ -312,7 +312,7 @@ Feedback 只統計最近 90 天的互動（`story_state.updated_at`），以一�
 
 ### `collection_items`（私人收藏庫，2026-12-04）
 
-見 §21。欄位：`profile_id`、`url`、`canonical_url`（`unique (profile_id, canonical_url)`）、`platform`、`author`、`title`、`summary`、`key_points text[]`、`comment_highlights text[]`、`why_saved`、`topic`／`format`（check constraint，slug 見 `lib/library/taxonomy.ts`）、`tags text[]`、`status`（`queued / needs_render / needs_content / ready / dead / failed`）、`status_reason`、`attempts`、`user_note`、`raw_text`＋`raw_text_received_at`（暫存，摘要後或 24 小時後清空）、`source`、`posted_at`、`like_count`、`created_at`、`processed_at`、`read_at`、`is_archived`。
+見 §21。欄位：`profile_id`、`url`、`canonical_url`（`unique (profile_id, canonical_url)`）、`platform`、`author`、`title`、`summary`、`key_points text[]`、`comment_highlights text[]`、`why_saved`、`topic`／`format`（check constraint，slug 見 `lib/library/taxonomy.ts`）、`tags text[]`、`status`（`queued / needs_render / needs_content / ready / dead / failed`）、`status_reason`、`attempts`、`user_note`、`raw_text`＋`raw_text_received_at`（暫存，摘要後或 24 小時後清空）、`source`、`posted_at`、`like_count`、`created_at`、`processed_at`、`read_at`、`is_archived`；工具另有 `is_tool`、`tool_name`、`tool_status`，以及 `tool_status_at`（狀態上次改變的時間，trigger 寫入；等於 `created_at` 代表沒人碰過）、`tool_offered_at`（上次放上今天頁的時間）、`tool_status_note`（job 收起它的理由，使用者自己改狀態時清空）（2026-12-22）。
 
 ### `brain_notes`（筆記，2026-12-10）
 
@@ -338,7 +338,7 @@ Ingestion 的 `status` 只看來源結果，不看新增幾則（某輪沒有內
 
 | Route | Purpose |
 | --- | --- |
-| `/` | 今天（登入才可看；未登入轉到 `/news`）：待處理（研究完的想試工具、未看的工具）、最新筆記、未讀收藏與今日新聞入口 |
+| `/` | 今天（登入才可看；未登入轉到 `/news`）：待處理（研究完、等決定的工具，一批 3 個）、最新筆記、未讀收藏與今日新聞入口 |
 | `/library` | 收藏：捷徑丟進來的卡片（登入才可看）；舊的 `?view=tools` 轉到 `/tools` |
 | `/tools` | 工具：收藏裡 AI 判定為工具的卡片與狀態，研究過的附研究結論（登入才可看） |
 | `/tools/[id]` | 工具頁：研究全文（沒研究就顯示卡片內容）與下一步的狀態按鈕 |
@@ -402,7 +402,7 @@ Known／Discovery 的 80／20 以每日結果為目標，不要求每次 refresh
 
 `/api/line/webhook` 僅用於簽章驗證、LINE webhook verification 與首次取得／綁定 `userId`。目前未實作，也不需要：推送只用固定的 `LINE_TARGET_USER_ID`，它在 LINE Developers Console 的 Basic settings 就看得到。
 
-Digest 完成後推送一則 Flex Message 卡片（`lib/line/daily-message.ts`，內容見 PRODUCT §20）。工具用日期輪流，不存狀態；推送過的筆記記在該次 `job_runs.metadata.lineNote`，下次不重複。訊息含私人收藏與筆記，因此不寫進 Actions log。
+Digest 完成後推送一則 Flex Message 卡片（`lib/line/daily-message.ts`，內容見 PRODUCT §20）。工具從今天頁那一批（`isWaiting`）用日期輪流；推送過的筆記記在該次 `job_runs.metadata.lineNote`，下次不重複。訊息含私人收藏與筆記，因此不寫進 Actions log。
 
 圖文選單（`lib/line/rich-menu.ts`）：圖是 `assets/line/menu.png`（2500×1686，上限 1 MB；`menu.svg` 是原稿，需有 Noto Serif TC／Noto Sans TC 字型才能重新輸出）。改圖或連結後執行 `gh workflow run jobs.yml -f job=line-menu`：建立新選單、設為預設，再刪掉同名（`personal-feed`）的舊選單，可重複執行。「和弦」的網址在 secret `LINE_CHORDS_URL`，未設定時改連吉他收藏。
 
@@ -546,16 +546,17 @@ GitHub Actions `collect`：等約 90 秒併批 → 安全抓取網頁 → Gemini
 - **併批**：`npm ci` 與 `sleep 90` 同時進行，醒來才讀資料庫，約 2 分鐘內分享的連結進同一批（一次 Gemini request，最多 8 筆）。
 - 抓取（`lib/library/safe-fetch.ts`）：手動跟隨轉址（最多 5 次），**每一跳**都檢查主機名稱並解析 DNS，所有位址都必須是公開 IP，堵住「公開網址轉址到內網或 metadata」的 SSRF。除私有、link-local（169.254.169.254）等網段外，另封鎖 Azure WireServer `168.63.129.16`：它屬於公網位址，但 GitHub 託管的 runner 跑在 Azure 上、可以連到它。**已知且接受的限制**：`isSafeTarget` 先解析 DNS、`fetch` 連線時再解析一次，兩者之間有 DNS rebinding 的時間差；只會抓使用者自己分享的連結，執行環境是用完即丟的 runner，風險低。抽取沿用 `extractArticleText`（上限 6,000 字），另取 og:title／og:description／author／published_time。
 - 狀態機（`lib/library/collect.ts`）：讀到全文 → 摘要；只有頁面簡介 → 仍摘要，`status_reason = metadata_only`；404／410 → `dead`；其他讀不到 → `needs_content`；摘要不合格（標題無中文、疑似亂碼、缺漏）→ `attempts + 1`，滿 3 次 `failed`；一批裡只要有一張卡出現 2 個以上字表外字元（`looksDoubtful`），第一次嘗試的整批都退回重做一次，因為 Gemini 亂碼時是整批壞、多數卡片看不出來；第二次起逐張判斷；Gemini 每日額度用完 → 不扣次數，留待下次。`raw_text`（讀取器或貼上的文字）摘要後清空，逾 24 小時由 job 清空。
-- 工具判定（2026-12-07）：同一次摘要也輸出 `is_tool`／`tool_name`（規則在 `prompts/collect.ts` 的 `toolRule`）；沒有名稱就不算工具。不寫 `tool_status`，狀態只由使用者在網站上改。既有卡片用一次性的 `npm run job:backfill-tools`（`--dry-run` 只印不寫）依卡片現有欄位判斷，只寫 `is_tool`／`tool_name`，不重新摘要。
-- 同步到 ai-brain（2026-12-07）：`jobs.yml` 的 collect 跑完後（失敗也跑），用 `AI_BRAIN_TOKEN`（只能寫私人 ai-brain repo 的 fine-grained token，只放 Actions secret）checkout ai-brain，`npm run job:sync-brain` 把「已整理、未封存」的卡片每張寫成 `library/feed/<id>.md`（整個資料夾重寫），並重寫 INDEX.md 裡 `<!-- feed.shuns.site:start/end -->` 之間的區塊，再 commit／`pull --rebase`／push。Supabase 卡片數和寫出的檔案數不同就失敗。這個 repo 是公開的，所以 log 只印數字。
+- 工具判定（2026-12-07）：同一次摘要也輸出 `is_tool`／`tool_name`（規則在 `prompts/collect.ts` 的 `toolRule`）；沒有名稱就不算工具。不寫 `tool_status`；狀態由使用者在網站上改，或由下面的「自動整理」收起。既有卡片用一次性的 `npm run job:backfill-tools`（`--dry-run` 只印不寫）依卡片現有欄位判斷，只寫 `is_tool`／`tool_name`，不重新摘要。
+- 同步到 ai-brain（2026-12-07）：`jobs.yml` 的 collect 跑完後（失敗也跑），用 `AI_BRAIN_TOKEN`（只能寫私人 ai-brain repo 的 fine-grained token，只放 Actions secret）checkout ai-brain，`npm run job:sync-brain` 把「已整理、未封存」的卡片每張寫成 `library/feed/<id>.md`（整個資料夾重寫），並重寫 INDEX.md 裡 `<!-- feed.shuns.site:start/end -->` 之間的區塊（只列還沒收起的工具和各主題張數，文章用 grep 找，INDEX 才不會跟著收藏變大，2026-12-22），再 commit／`pull --rebase`／push。Supabase 卡片數和寫出的檔案數不同就失敗。這個 repo 是公開的，所以 log 只印數字。
 - 筆記同步（2026-12-10）：同一個 collect run 在 ai-brain 同步之後，`npm run job:sync-notes` 反方向把 ai-brain 的 `library/podcasts/`、`library/books/` 寫進 `brain_notes`（`lib/notes/parse.ts` 解析），`library/research/` 寫進 `tool_research`（2026-12-11，`lib/notes/research.ts` 解析）。全部 upsert、ai-brain 已刪除的就刪掉；找不到 `library/` 就失敗，不會清空資料表）。scheduler 每個偶數小時都會派 collect，所以筆記約 2 小時內出現在網站上。獨立一個步驟，失敗不影響收藏同步；log 只印筆記與研究的寫入數、刪除數、略過數。
+- 自動整理（2026-12-22）：`sync-notes` 最後用 `lib/library/tidy.ts` 的 `planTidy` 決定、再寫回三件事。(1) 收起工具（改成 `not_needed` 並寫 `tool_status_note`）：研究筆記的 `建議狀態` 是「不需要——理由」或「不是工具——理由」，而且沒人碰過這個工具；或太久沒動（放上今天頁的未看 14 天，其他未決定和要裝 30 天）。(2) 標已讀：存了 14 天的卡片，以及影片已經在 ai-brain `muse/guitar/progressions.json` 的卡片。(3) 目前這批工具都決定後，推下一批 3 個研究完的（寫 `tool_offered_at`），想試的優先。更新時比對原狀態，不會蓋掉使用者剛按的。不用封存，因為封存的卡片不會同步到 ai-brain。
 - 摘要用 `GEMINI_MODEL_QUALITY`、`prompts/collect.ts`、zod schema 驗證。可能與 ingest 同時執行而共用每分鐘額度，429 由既有重試處理。沒有工作時不寫 `job_runs`；有工作時寫入 `job_type = 'library_collect'`，顯示在 `/settings/jobs`。
 
 ### GitHub 每週 5 個（2026-12-12）
 
 - 來源：GitHub 官方 Search API（`/search/repositories`），不爬 Trending 頁。每個 topic（`claude-code`、`claude-skills`、`agent-skills`、`mcp`、`ai-agents`）各查一次：最近 30 天建立、至少 50 星、依星數排序。Actions 用內建的 `GITHUB_TOKEN`，不需要新的 secret。
 - `weekly` job 在週報之後跑 `scripts/github-tools.ts`：合併去重、排除收藏裡已有的 repo，最多 40 個候選交給 Gemini（`GEMINI_MODEL_FAST`，一週一次請求），依 Shun 已有的工具和狀態挑最多 5 個、各附一句理由；結構化輸出經 zod 驗證，只接受候選清單裡的名字。
-- 挑中的存成一般收藏卡：`platform = github`、`source = github`（migration `202612120001`）、`status = queued`、`user_note = 「GitHub 本週推薦：理由」`。下一次 collect（約 2 小時內）照一般連結讀頁面、摘要、判斷是不是工具，所以會以「未看」出現在今天頁的待處理和工具頁，並同步到 ai-brain。
+- 挑中的存成一般收藏卡：`platform = github`、`source = github`（migration `202612120001`）、`status = queued`、`user_note = 「GitHub 本週推薦：理由」`。下一次 collect（約 2 小時內）照一般連結讀頁面、摘要、判斷是不是工具，所以會以「未看」出現在工具頁，並同步到 ai-brain；研究完才排進今天頁的待處理。
 - 冪等：6 天內已經存過 `source = github` 的卡片就跳過整週；同一個 repo 靠 `canonical_url` 唯一不重複。一個 topic 查詢失敗只記錄、不影響其他 topic。Log 只印數量。
 
 ### X 貼文：官方 oEmbed（2026-12-06）

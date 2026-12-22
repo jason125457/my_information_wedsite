@@ -185,6 +185,14 @@ begin
   end if;
 
   begin
+    update public.collection_items set tool_offered_at = now()
+    where id = '50000000-0000-4000-8000-000000000001';
+    raise exception 'only the job may offer tools';
+  exception
+    when insufficient_privilege then null;
+  end;
+
+  begin
     update public.collection_items set tool_status = 'bogus'
     where id = '50000000-0000-4000-8000-000000000001';
     raise exception 'tool_status must reject unknown values';
@@ -324,6 +332,29 @@ begin
   update public.collection_items set tool_status = 'to_install' where id = '50000000-0000-4000-8000-000000000001';
   if not found then
     raise exception 'the owner must be able to mark a tool 要裝';
+  end if;
+end;
+$$;
+rollback;
+
+-- Tool status timestamps and the job's reason (202612220001_tool_queue.sql)
+begin;
+update public.collection_items set tool_status_at = '2026-12-01', tool_status = 'unseen'
+where id = '50000000-0000-4000-8000-000000000001';
+do $$
+declare
+  item public.collection_items;
+begin
+  update public.collection_items set tool_status = 'not_needed', tool_status_note = 'macOS only'
+  where id = '50000000-0000-4000-8000-000000000001' returning * into item;
+  if item.tool_status_at < now() or item.tool_status_note is distinct from 'macOS only' then
+    raise exception 'closing a tool must stamp the time and keep the reason';
+  end if;
+
+  update public.collection_items set tool_status = 'want_to_try'
+  where id = '50000000-0000-4000-8000-000000000001' returning * into item;
+  if item.tool_status_note is not null then
+    raise exception 'a status set by the owner must drop the reason';
   end if;
 end;
 $$;
