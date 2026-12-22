@@ -2,7 +2,7 @@ import { GeminiDailyQuotaError } from "@/lib/ai/provider";
 import type { CollectionSummary, CollectionSummaryInput } from "@/lib/library/ai";
 import type { PageFetchResult } from "@/lib/library/safe-fetch";
 import type { LibraryPlatform, LibraryStatus } from "@/lib/library/taxonomy";
-import { looksGarbled } from "@/lib/pipeline/garbled";
+import { looksGarbled, rareCjkStats } from "@/lib/pipeline/garbled";
 
 /**
  * The `collect` job: reads queued collection-library links and summarizes
@@ -155,9 +155,12 @@ export async function runCollect(deps: CollectDependencies): Promise<CollectOutc
         throw error;
       }
 
+      // A garbled answer spoils the whole batch, and most of its cards show no
+      // rare character, so one doubtful card sends every first attempt back.
+      const doubtfulBatch = summaries.some((summary) => summary && looksDoubtful(summary));
       for (const [index, entry] of prepared.entries()) {
         const summary = summaries[index];
-        if (!summary || !isUsableSummary(summary)) {
+        if (!summary || !isUsableSummary(summary) || (doubtfulBatch && entry.item.attempts === 0)) {
           await retryLater(store, entry.item, summary ? "invalid_summary" : "missing_summary");
           result.retried += 1;
           continue;
@@ -259,6 +262,15 @@ async function retryLater(store: CollectStore, item: PendingItem, reason: string
 export function isUsableSummary(summary: CollectionSummary): boolean {
   if (!/[㐀-鿿]/.test(summary.title)) return false;
   return !looksGarbled(summary.title, `${summary.summary}${summary.why_saved}`);
+}
+
+/**
+ * Stricter than isUsableSummary: two rare characters anywhere in the card. It
+ * only costs a first attempt one retry, so a card that really uses rare
+ * characters still gets through.
+ */
+export function looksDoubtful(summary: CollectionSummary): boolean {
+  return rareCjkStats([summary.title, summary.summary, summary.why_saved, ...summary.key_points].join("")).rare >= 2;
 }
 
 /** A tool without a name is not usable in the tool list, so it counts as not a tool. */

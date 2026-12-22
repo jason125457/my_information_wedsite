@@ -133,7 +133,8 @@ const COMMON_CHARACTERS =
   "麟麥麦麩麴麵麻麼麾黃黄黌黍黎黏黑黔默黛黜黝點黠黨黯黴黷鼇鼎鼓鼕鼙鼠鼬鼯鼴鼻鼾齊齋齐齒齜齟齡齣齦齧齪齬齲齷齿龄龋龍龐龔龙龚" +
   "龜龟";
 
-const COMMON = new Set(COMMON_CHARACTERS);
+// 饋 (回饋) is everyday Taiwan usage but sits in Big5 level 2.
+const COMMON = new Set(COMMON_CHARACTERS + "饋");
 
 /** CJK Unified Ideographs plus Extension A. */
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff]/g;
