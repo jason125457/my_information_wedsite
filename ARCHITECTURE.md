@@ -392,7 +392,7 @@ Feed 不使用 infinite scroll，採 Load More 或分頁。
 | Weekly Review | 週日 21:23 | 週日 UTC 13 時 |
 | 收藏庫整理 | 分享後即時＋每 2 小時補做 | 隨 Feed refresh 一起派發 |
 
-Daily Digest 流程：過去 24 小時 Stories → 移除 Not Interested → 套用 feedback → deduplicate → rank → 選出約 15～20 則 → 儲存 Digest → 推送 LINE。若只有 11 則達標，就只保存 11 則。
+Daily Digest 流程：先在查詢時限定近 48 小時建立的 Stories（時事看發布時間 48 小時內，探索看建立時間 24 小時內；不可先取歷來高分再過濾日期，否則舊高分會擠掉新內容）→ 移除 Not Interested → 套用 feedback → deduplicate → rank → 選出約 15～20 則 → 儲存 Digest → 推送 LINE。若只有 11 則達標，就只保存 11 則。
 
 Known／Discovery 的 80／20 以每日結果為目標，不要求每次 refresh 精準符合。
 

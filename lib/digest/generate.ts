@@ -144,10 +144,16 @@ type AdminClient = ReturnType<typeof createAdminClient>;
 type SelectedStory = DigestCandidate & { primaryTopicId: string };
 
 async function selectCandidates(supabase: AdminClient, now: Date): Promise<SelectedStory[]> {
+  const currentCutoff = now.valueOf() - 48 * 60 * 60 * 1000;
+  const discoveryCutoff = now.valueOf() - 24 * 60 * 60 * 1000;
   const [storyResult, stateResult, digestResult] = await Promise.all([
     supabase
       .from("stories")
       .select("id,final_score,content_type,primary_topic_id,published_at,created_at")
+      // Limit to recent rows before ranking: the all-time top 200 would crowd
+      // out new stories. A story is created after it is published, so this
+      // window covers both cutoffs applied below.
+      .gte("created_at", new Date(currentCutoff).toISOString())
       .order("final_score", { ascending: false })
       .limit(200),
     supabase.from("story_state").select("story_id").eq("is_not_interested", true),
@@ -165,8 +171,6 @@ async function selectCandidates(supabase: AdminClient, now: Date): Promise<Selec
 
   const hidden = new Set(stateResult.data.map((state) => state.story_id));
   const previouslyUsed = new Set(priorLinks.data.map((link) => link.story_id));
-  const currentCutoff = now.valueOf() - 48 * 60 * 60 * 1000;
-  const discoveryCutoff = now.valueOf() - 24 * 60 * 60 * 1000;
   const candidates = storyResult.data
     .filter((story) => !hidden.has(story.id) && !previouslyUsed.has(story.id))
     .filter((story) => {
