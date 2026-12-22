@@ -34,6 +34,11 @@ export interface LibraryItem {
   isTool: boolean;
   toolName: string | null;
   toolStatus: ToolStatus;
+  toolStatusAt: string;
+  /** When 今天 last asked the owner about it. */
+  toolOfferedAt: string | null;
+  /** Why the job closed it; null when the owner set the status. */
+  toolStatusNote: string | null;
 }
 
 /** The first view is the default: what the owner has not opened yet, newest first. */

@@ -40,6 +40,7 @@ function createClient(stories = [story("s1", 90)], tables: Record<string, unknow
     builder.select = chain;
     builder.eq = chain;
     builder.in = chain;
+    builder.not = chain;
     builder.gte = (column: "created_at", value: string) => {
       rows = rows.filter((row) => row[column] >= value);
       return builder;

@@ -26,6 +26,9 @@ function item(id: string, overrides: Partial<LibraryItem> = {}): LibraryItem {
     isTool: false,
     toolName: null,
     toolStatus: "unseen",
+  toolStatusAt: "2026-12-06T17:00:00.000Z",
+  toolOfferedAt: null,
+  toolStatusNote: null,
     ...overrides,
   };
 }

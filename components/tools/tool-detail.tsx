@@ -35,7 +35,7 @@ export function ToolDetail({ email, item, research }: { email?: string; item: Li
         </header>
 
         <div className="mt-6">
-          <ToolDecision itemId={item.id} status={item.toolStatus} researched={Boolean(research)} />
+          <ToolDecision itemId={item.id} status={item.toolStatus} researched={Boolean(research)} closedNote={item.toolStatusNote} />
         </div>
 
         {research ? (

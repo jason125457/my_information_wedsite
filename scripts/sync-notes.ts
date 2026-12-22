@@ -3,7 +3,8 @@
  * Supabase `brain_notes`, and the Librarian's tool research (library/research/)
  * into `tool_research`, from a checkout of the private ai-brain repo. ai-brain
  * is the source of truth: every row is rewritten and rows ai-brain no longer
- * has are deleted. Run by .github/workflows/jobs.yml after `job: collect`.
+ * has are deleted. Then tidies the library with what the research says
+ * (lib/library/tidy.ts). Run by .github/workflows/jobs.yml after `job: collect`.
  * Logs counts only: this repo's Actions logs are public.
  * Run with: AI_BRAIN_DIR=../ai-brain npm run job:sync-notes
  */
@@ -12,6 +13,8 @@ import path from "node:path";
 
 import { noteFolders, parseNote } from "@/lib/notes/parse";
 import { canonicalizeUrl } from "@/lib/library/url";
+import { loadLibrary } from "@/lib/library/load";
+import { planTidy, videoKey, type ToolSuggestion } from "@/lib/library/tidy";
 import { parseResearch } from "@/lib/notes/research";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/database.types";
@@ -61,8 +64,42 @@ async function main() {
     if (deleteError) throw new Error(`Unable to delete removed notes: ${deleteError.message}`);
   }
 
-  const research = await syncResearch(admin, library);
-  console.log(JSON.stringify({ notes: rows.length, deleted: stale.length, skipped, research }));
+  const { suggestions, ...research } = await syncResearch(admin, library);
+  const tidied = await tidyLibrary(admin, suggestions, await readChordVideos(root));
+  console.log(JSON.stringify({ notes: rows.length, deleted: stale.length, skipped, research, tidied }));
+}
+
+/** Videos Muse has turned into chords (muse/guitar/progressions.json). A missing or broken file only skips this rule. */
+async function readChordVideos(root: string) {
+  try {
+    const entries: Array<{ link?: unknown }> = JSON.parse(await readFile(path.join(root, "muse/guitar/progressions.json"), "utf8"));
+    return new Set(entries.flatMap(({ link }) => (typeof link === "string" ? [videoKey(link)] : [])));
+  } catch {
+    console.error("Unable to read progressions.json; chord videos stay unread.");
+    return new Set<string>();
+  }
+}
+
+async function tidyLibrary(admin: ReturnType<typeof createAdminClient>, research: Map<string, ToolSuggestion | null>, chordVideos: Set<string>) {
+  const now = new Date();
+  const plan = planTidy({ items: await loadLibrary(admin, 10_000), research, chordVideos, now });
+  for (const { id, from, isTool, note } of plan.close) {
+    const { error } = await admin
+      .from("collection_items")
+      .update({ tool_status: "not_needed", tool_status_note: note, ...(isTool ? {} : { is_tool: false }) })
+      .eq("id", id)
+      .eq("tool_status", from);
+    if (error) throw new Error(`Unable to close a tool: ${error.message}`);
+  }
+  if (plan.read.length) {
+    const { error } = await admin.from("collection_items").update({ read_at: now.toISOString() }).in("id", plan.read).is("read_at", null);
+    if (error) throw new Error(`Unable to mark cards read: ${error.message}`);
+  }
+  if (plan.offer.length) {
+    const { error } = await admin.from("collection_items").update({ tool_offered_at: now.toISOString() }).in("id", plan.offer);
+    if (error) throw new Error(`Unable to offer tools: ${error.message}`);
+  }
+  return { closed: plan.close.length, read: plan.read.length, offered: plan.offer.length };
 }
 
 /**
@@ -88,6 +125,7 @@ async function syncResearch(admin: ReturnType<typeof createAdminClient>, library
   };
 
   const rows = new Map<string, { item_id: string; slug: string; title: string; verdict: string | null; sections: Json; synced_at: string }>();
+  const suggestions = new Map<string, ToolSuggestion | null>();
   let skipped = 0;
   const names = await readdir(path.join(library, "research")).catch(() => [] as string[]);
   for (const name of names.filter((file) => file.endsWith(".md")).sort()) {
@@ -97,6 +135,7 @@ async function syncResearch(admin: ReturnType<typeof createAdminClient>, library
       skipped += 1;
       continue;
     }
+    suggestions.set(itemId, note.suggestion);
     rows.set(itemId, {
       item_id: itemId,
       slug: note.slug,
@@ -118,7 +157,7 @@ async function syncResearch(admin: ReturnType<typeof createAdminClient>, library
     const { error: deleteError } = await admin.from("tool_research").delete().in("item_id", stale);
     if (deleteError) throw new Error(`Unable to delete removed research: ${deleteError.message}`);
   }
-  return { saved: rows.size, deleted: stale.length, skipped };
+  return { saved: rows.size, deleted: stale.length, skipped, suggestions };
 }
 
 main().catch((error: unknown) => {

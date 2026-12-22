@@ -26,6 +26,9 @@ const card = (id: string, overrides: Partial<LibraryItem> = {}): LibraryItem => 
   isTool: false,
   toolName: null,
   toolStatus: "unseen",
+  toolStatusAt: "2026-12-06T17:00:00.000Z",
+  toolOfferedAt: null,
+  toolStatusNote: null,
   ...overrides,
 });
 
@@ -43,6 +46,19 @@ describe("ai-brain sync", () => {
     expect(text).toContain("- 標籤：AI");
     expect(text).toContain("- 工具：Tailscale（想試）");
     expect(text).not.toContain("## 留言補充");
+  });
+
+  it("says why the job closed a tool", () => {
+    const text = renderCard(card("t", { isTool: true, toolName: "walle", toolStatus: "not_needed", toolStatusAt: "2026-12-22T17:00:00.000Z", toolStatusNote: "只有 macOS 版" }));
+    expect(text).toContain("- 工具：walle（不需要）\n- 自動收起：2026-12-23｜只有 macOS 版");
+  });
+
+  it("lists only the tools still in play and counts the rest", () => {
+    const block = renderIndexBlock([card("a"), card("n", { isTool: true, toolName: "walle", toolStatus: "not_needed", topic: null })]);
+    expect(block).not.toContain("walle");
+    expect(block).not.toContain("library/feed/a.md");
+    expect(block).toContain("另有 1 個不需要或試過不好用");
+    expect(block).toContain("- AI 與生產力：1 張\n- 未分類：1 張");
   });
 
   it("lists tools first in the INDEX block and replaces only that block", () => {

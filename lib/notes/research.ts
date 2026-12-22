@@ -1,3 +1,4 @@
+import type { ToolSuggestion } from "@/lib/library/tidy";
 import type { NoteSection } from "@/lib/notes/parse";
 
 export interface ParsedResearch {
@@ -8,6 +9,8 @@ export interface ParsedResearch {
   urls: string[];
   title: string;
   verdict: string | null;
+  /** 建議狀態 when it is 不需要 or 不是工具; null leaves the tool to the owner. */
+  suggestion: ToolSuggestion | null;
   sections: NoteSection[];
 }
 
@@ -45,7 +48,9 @@ export function parseResearch(name: string, text: string): ParsedResearch | null
   }
 
   const verdict = sections.find((section) => section.heading.startsWith("適不適合"))?.body.split("\n")[0] || null;
-  return { slug: match[1], itemId, urls, title, verdict, sections };
+  const advice = /^(不需要|不是工具)——(.+)/.exec(sections.find((section) => section.heading === "建議狀態")?.body ?? "");
+  const suggestion = advice && { isTool: advice[1] === "不需要", reason: advice[2].trim().slice(0, 300) };
+  return { slug: match[1], itemId, urls, title, verdict, suggestion, sections };
 }
 
 /** Markdown links become their text and code spans lose their backticks: the page renders plain text. */

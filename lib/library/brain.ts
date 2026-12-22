@@ -1,5 +1,5 @@
 import type { LibraryItem } from "@/lib/library/search";
-import { formatLabels, libraryTopics, platformLabels, topicLabels, toolStatusLabels } from "@/lib/library/taxonomy";
+import { formatLabels, libraryTopics, platformLabels, topicLabels, toolStatusLabels, type ToolStatus } from "@/lib/library/taxonomy";
 
 /** Folder in the ai-brain repo that this sync owns and rewrites in full. */
 export const FEED_DIR = "library/feed";
@@ -25,6 +25,7 @@ export function renderCard(item: LibraryItem): string {
     `- 主題：${item.topic ? topicLabels[item.topic] : "未分類"}；形式：${item.format ? formatLabels[item.format] : "未分類"}`,
     `- 標籤：${item.tags.join("、") || "無"}`,
     ...(item.isTool ? [`- 工具：${item.toolName}（${toolStatusLabels[item.toolStatus]}）`] : []),
+    ...(item.toolStatusNote ? [`- 自動收起：${taipeiDate(item.toolStatusAt)}｜${oneLine(item.toolStatusNote)}`] : []),
     `- 已讀：${item.readAt ? "是" : "否"}`,
     ...(item.userNote ? [`- 我的備註：${oneLine(item.userNote)}`] : []),
   ];
@@ -42,23 +43,32 @@ export function renderCard(item: LibraryItem): string {
   ].join("\n");
 }
 
-/** The INDEX.md block for library/feed/, in INDEX's own line format: 標題｜類型｜檔案｜一句話用途. */
+/** Decided against: counted in INDEX, not listed. */
+const closedStatuses: ToolStatus[] = ["not_needed", "tried_bad"];
+
+/**
+ * The INDEX.md block for library/feed/: the tools still in play, in INDEX's own
+ * line format (標題｜類型｜檔案｜一句話用途), and how many cards each topic has.
+ * Articles are found with grep, so INDEX does not grow with every saved link.
+ */
 export function renderIndexBlock(cards: LibraryItem[]): string {
   const link = (item: LibraryItem) => `[${fileOf(item)}](${fileOf(item)})`;
   const tools = cards.filter((item) => item.isTool);
+  const listed = tools.filter((item) => !closedStatuses.includes(item.toolStatus));
   const lines = [
     INDEX_START,
     "## 收藏庫（feed.shuns.site 自動同步）",
     `這一區由網站的 GitHub Actions 產生，不要手改。共 ${cards.length} 張卡片，其中工具 ${tools.length} 個。`,
     "",
     "### 工具（狀態由 Shun 在網站上按）",
-    ...tools.map((item) => `- ${item.toolName}（${toolStatusLabels[item.toolStatus]}）｜工具｜${link(item)}｜${titleOf(item)}`),
+    ...listed.map((item) => `- ${item.toolName}（${toolStatusLabels[item.toolStatus]}）｜工具｜${link(item)}｜${titleOf(item)}`),
+    `另有 ${tools.length - listed.length} 個不需要或試過不好用，沒有列出。`,
+    "",
+    `### 各主題張數（要找文章用 grep 搜 ${FEED_DIR}/）`,
   ];
   for (const topic of [...libraryTopics, null]) {
-    const group = cards.filter((item) => item.topic === topic);
-    if (!group.length) continue;
-    lines.push("", `### ${topic ? topicLabels[topic] : "未分類"}`);
-    lines.push(...group.map((item) => `- ${titleOf(item)}｜${item.format ? formatLabels[item.format] : "未分類"}｜${link(item)}｜${oneLine(item.whySaved)}`));
+    const count = cards.filter((item) => item.topic === topic).length;
+    if (count) lines.push(`- ${topic ? topicLabels[topic] : "未分類"}：${count} 張`);
   }
   lines.push(INDEX_END);
   return lines.join("\n");

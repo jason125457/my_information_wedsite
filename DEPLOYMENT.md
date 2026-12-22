@@ -107,6 +107,10 @@ To deploy from your own machine instead: `npx wrangler login`, then `npm run dep
 
 **Before merging**, apply the migration: `npx supabase db push` (adds `tool_research` and the `to_install` tool status). Otherwise the tools pages and 今天 fail until it exists. The sync runs in the existing `collect` job; nothing else to set up.
 
+## Tool batches and auto-close (2026-12-22)
+
+**Before merging**, apply the migration: `npx supabase db push` (adds `tool_status_at`, `tool_offered_at` and `tool_status_note`). Otherwise the library, tools and 今天 pages fail until it exists. The rules run in the existing `collect` job; nothing else to set up.
+
 ## 5. Collection library (iPhone Shortcut)
 
 One-time setup. Order matters, because `deploy.yml` deploys `main` as soon as it is merged:

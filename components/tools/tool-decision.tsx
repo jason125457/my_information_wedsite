@@ -25,11 +25,26 @@ const hints: Partial<Record<ToolStatus, string>> = {
   to_install: "幾分鐘後同步到 ai-brain。開 Claude Code 說「裝要裝的工具」，先掃描、你同意才裝；裝好再回來按已安裝。",
 };
 
-export function ToolDecision({ itemId, status: initial, researched }: { itemId: string; status: ToolStatus; researched: boolean }) {
+/** `closedNote`: why the job closed the tool, shown until the owner picks another status. */
+export function ToolDecision({
+  itemId,
+  status: initial,
+  researched,
+  closedNote,
+}: {
+  itemId: string;
+  status: ToolStatus;
+  researched: boolean;
+  closedNote: string | null;
+}) {
   const [status, setStatus] = useState(initial);
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const hint = status === "want_to_try" && researched ? "研究完了，要裝嗎？" : hints[status];
+  // Once researched, 未看 and 想試 are the same question, so it is asked only once.
+  const readyToDecide = researched && (status === "unseen" || status === "want_to_try");
+  const steps = nextSteps[readyToDecide ? "want_to_try" : status];
+  const autoClosed = status === initial && closedNote ? `自動收起：${closedNote}。想留著就按想試。` : null;
+  const hint = autoClosed ?? (readyToDecide ? "研究完了，要裝嗎？" : hints[status]);
 
   function choose(next: ToolStatus) {
     const previous = status;
@@ -51,7 +66,7 @@ export function ToolDecision({ itemId, status: initial, researched }: { itemId: 
       </p>
       {hint ? <p className="mt-1 text-[15px] text-[var(--ink-soft)]">{hint}</p> : null}
       <div className="mt-3 flex flex-wrap gap-2">
-        {nextSteps[status].map((next, index) => (
+        {steps.map((next, index) => (
           <button
             key={next}
             type="button"
