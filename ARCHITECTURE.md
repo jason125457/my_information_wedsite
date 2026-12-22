@@ -400,7 +400,11 @@ Known／Discovery 的 80／20 以每日結果為目標，不要求每次 refresh
 
 使用 LINE Messaging API。MVP 是通知系統，不是聊天 Bot。
 
-`/api/line/webhook` 僅用於簽章驗證、LINE webhook verification 與首次取得／綁定 `userId`。Digest 完成後推送文章數量、分類摘要與 Web App 連結。
+`/api/line/webhook` 僅用於簽章驗證、LINE webhook verification 與首次取得／綁定 `userId`。目前未實作，也不需要：推送只用固定的 `LINE_TARGET_USER_ID`，它在 LINE Developers Console 的 Basic settings 就看得到。
+
+Digest 完成後推送一則文字訊息（`lib/line/daily-message.ts`，內容見 PRODUCT §20）。工具用日期輪流，不存狀態；推送過的筆記記在該次 `job_runs.metadata.lineNote`，下次不重複。訊息含私人收藏與筆記，因此不寫進 Actions log。
+
+手動測試：`gh workflow run jobs.yml -f job=line` 會把最新一期 Digest 的訊息再送一次；本機 `npm run job:line-message -- --print` 只印出內容、不送出。
 
 LINE 發送失敗要寫入 job log，但不回滾已成功產生的 Digest。
 

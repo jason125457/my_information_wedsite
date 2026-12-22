@@ -152,4 +152,5 @@ The reader runs on your own Debian host (separate repository) and only calls out
 4. A Magic Link for `ALLOWED_EMAIL` unlocks Save, Read Later, History, and Not Interested.
 5. The Actions run log shows per-source counts; failed sources are listed without failing the whole run.
 
-LINE is optional. Without it the digest is still created and the job is marked partial.
+LINE is optional. Without it the digest is still created and the job succeeds with `lineSkipped: "not_configured"`.
+To check the secrets without waiting for 22:00, run the `Scheduled jobs` workflow with job `line`: it resends the latest digest's message.

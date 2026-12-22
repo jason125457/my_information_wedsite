@@ -14,16 +14,17 @@ on:
       job:
         description: Job to run
         type: choice
-        options: [ingest, digest, weekly, collect]
+        options: [ingest, digest, weekly, collect, line]
         default: ingest
 
 # Runs queue instead of overlapping, so a digest dispatched right after an
 # ingest waits for it and sees its stories. A group keeps at most one pending
 # run and a newer one replaces it, so the collection-library `collect` job
 # (dispatched on every shared link) has its own group: it must never displace
-# a pending digest, and bursts of shares collapse into one pending run.
+# a pending digest, and bursts of shares collapse into one pending run. The
+# manual `line` test has its own group for the same reason.
 concurrency:
-  group: ${{ inputs.job == 'collect' && 'library-collect' || 'scheduled-jobs' }}
+  group: ${{ inputs.job == 'collect' && 'library-collect' || inputs.job == 'line' && 'line-message' || 'scheduled-jobs' }}
   cancel-in-progress: false
 
 permissions:
@@ -72,6 +73,11 @@ jobs:
       - name: Generate Daily Digest
         if: inputs.job == 'digest'
         run: npm run job:digest
+
+      # Manual only: resends the latest digest's LINE message to check the LINE secrets.
+      - name: Send the LINE message again
+        if: inputs.job == 'line'
+        run: npm run job:line-message
 
       - name: Summarize collection library links
         if: inputs.job == 'collect'

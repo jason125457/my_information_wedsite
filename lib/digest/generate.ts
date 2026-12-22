@@ -1,7 +1,8 @@
 import "server-only";
 
 import { selectDailyDigest, type DigestCandidate } from "@/lib/digest/select";
-import { sendLineDigestNotification } from "@/lib/line/push";
+import { buildDailyMessage, loadDailyMessageParts } from "@/lib/line/daily-message";
+import { getLineConfiguration, sendLineMessage } from "@/lib/line/push";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export interface DailyDigestResult {
@@ -94,25 +95,28 @@ export async function generateDailyDigest(now = new Date()): Promise<DailyDigest
       }
     }
 
-    const topicCounts = await countTopics(supabase, selection);
     let lineNotified = false;
+    let lineNote: string | undefined;
     let warning: string | undefined;
     let lineSkipped: "not_configured" | undefined;
-    if (selection.length && hasLineConfiguration()) {
+    const line = getLineConfiguration();
+    if (line) {
       try {
-        await sendLineDigestNotification({
-          accessToken: process.env.LINE_CHANNEL_ACCESS_TOKEN!,
-          targetUserId: process.env.LINE_TARGET_USER_ID!,
-          appUrl: process.env.APP_URL!,
-          itemCount: selection.length,
-          topicCounts,
-          retryKey: digest.id,
+        const parts = await loadDailyMessageParts(supabase, {
+          appUrl: line.appUrl,
+          date,
+          storyIds: selection.map((story) => story.id),
         });
-        lineNotified = true;
+        const text = buildDailyMessage(parts);
+        if (text) {
+          await sendLineMessage({ ...line, text, retryKey: digest.id });
+          lineNotified = true;
+          lineNote = parts.note?.slug;
+        }
       } catch (error) {
         warning = error instanceof Error ? error.message : "LINE notification failed.";
       }
-    } else if (selection.length) {
+    } else {
       // LINE is optional: without credentials the digest is complete as is.
       lineSkipped = "not_configured";
     }
@@ -120,6 +124,8 @@ export async function generateDailyDigest(now = new Date()): Promise<DailyDigest
     await finishJob(supabase, job.id, warning ? "partial" : "succeeded", selection.length, {
       digestId: digest.id,
       lineNotified,
+      // Which note went out, so the next message does not repeat it.
+      ...(lineNote ? { lineNote } : {}),
       ...(lineSkipped ? { lineSkipped } : {}),
       warning: warning ?? null,
     });
@@ -141,9 +147,8 @@ export async function generateDailyDigest(now = new Date()): Promise<DailyDigest
 }
 
 type AdminClient = ReturnType<typeof createAdminClient>;
-type SelectedStory = DigestCandidate & { primaryTopicId: string };
 
-async function selectCandidates(supabase: AdminClient, now: Date): Promise<SelectedStory[]> {
+async function selectCandidates(supabase: AdminClient, now: Date): Promise<DigestCandidate[]> {
   const currentCutoff = now.valueOf() - 48 * 60 * 60 * 1000;
   const discoveryCutoff = now.valueOf() - 24 * 60 * 60 * 1000;
   const [storyResult, stateResult, digestResult] = await Promise.all([
@@ -188,19 +193,6 @@ async function selectCandidates(supabase: AdminClient, now: Date): Promise<Selec
   return selectDailyDigest(candidates);
 }
 
-async function countTopics(supabase: AdminClient, stories: SelectedStory[]) {
-  const topicIds = [...new Set(stories.map((story) => story.primaryTopicId))];
-  if (!topicIds.length) return {};
-  const { data, error } = await supabase.from("topics").select("id,name").in("id", topicIds);
-  if (error) throw new Error(`Unable to count digest topics: ${error.message}`);
-  const names = new Map(data.map((topic) => [topic.id, topic.name]));
-  return stories.reduce<Record<string, number>>((counts, story) => {
-    const name = names.get(story.primaryTopicId) ?? "Other";
-    counts[name] = (counts[name] ?? 0) + 1;
-    return counts;
-  }, {});
-}
-
 async function finishJob(
   supabase: AdminClient,
   jobId: string,
@@ -232,12 +224,4 @@ export function taipeiDate(date: Date) {
     month: "2-digit",
     day: "2-digit",
   }).format(date);
-}
-
-function hasLineConfiguration() {
-  return Boolean(
-    process.env.LINE_CHANNEL_ACCESS_TOKEN &&
-      process.env.LINE_TARGET_USER_ID &&
-      process.env.APP_URL,
-  );
 }
