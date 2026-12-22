@@ -61,6 +61,40 @@ describe("LINE push", () => {
   });
 });
 
+describe("LINE push retries", () => {
+  const push = { accessToken: "t", targetUserId: "U123", message: { type: "flex", altText: "hi", contents: {} } as FlexMessage };
+  const answers = (...results: (number | Error)[]) => {
+    const mock = vi.fn<typeof fetch>();
+    for (const result of results) {
+      if (result instanceof Error) mock.mockRejectedValueOnce(result);
+      else mock.mockResolvedValueOnce(new Response(null, { status: result }));
+    }
+    return mock;
+  };
+
+  it("tries again with the same key until LINE has the message", async () => {
+    // 409: the second try did arrive although it answered 500.
+    const mock = answers(new TypeError("fetch failed"), 500, 409);
+    await sendLineMessage(push, mock, [0, 0]);
+    const keys = mock.mock.calls.map(([, init]) => new Headers(init?.headers).get("X-Line-Retry-Key"));
+    expect(keys).toHaveLength(3);
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  it("gives up after the last try", async () => {
+    const mock = answers(new TypeError("fetch failed"), new TypeError("fetch failed"));
+    await expect(sendLineMessage(push, mock, [0])).rejects.toThrow("LINE push failed: could not reach LINE.");
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not repeat a request LINE refused", async () => {
+    const mock = answers(400);
+    await expect(sendLineMessage(push, mock, [0, 0])).rejects.toThrow("HTTP 400");
+    expect(mock).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("daily LINE message", () => {
   const base = { appUrl: "https://feed.example.com", date: "2026-12-05", storyCount: 0, news: [] };
 
