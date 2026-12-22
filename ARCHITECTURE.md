@@ -408,7 +408,7 @@ Digest 完成後推送一則 Flex Message 卡片（`lib/line/daily-message.ts`�
 
 手動測試：`gh workflow run jobs.yml -f job=line` 會把最新一期 Digest 的訊息再送一次；本機 `npm run job:line-message -- --print` 只印出卡片 JSON、不送出。
 
-LINE 發送失敗要寫入 job log，但不回滾已成功產生的 Digest。
+LINE 連不上或回 5xx 時，5 秒、30 秒後各重試一次，每次用同一個 `X-Line-Retry-Key`，所以不會重複送達；4xx 不重試。最後仍失敗要寫入 job log，但不回滾已成功產生的 Digest。
 
 ## 15. Environment Variables
 
