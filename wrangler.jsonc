@@ -22,9 +22,6 @@
     }
   ],
   "routes": [
-    { "pattern": "feed.shuns.site", "custom_domain": true },
-    // feed.shuns.fyi is the main host (APP_URL). feed.shuns.site keeps serving until
-    // shuns.site lapses on 2027-01-07; drop that route then.
     { "pattern": "feed.shuns.fyi", "custom_domain": true }
   ],
   // Non-secret runtime values. Secrets (SUPABASE_SERVICE_ROLE_KEY,

@@ -64,11 +64,11 @@ The Worker has no public route (`workers_dev: false`). The web app reaches it on
 
 ## 4. Cloudflare Workers (web app)
 
-**Domain move (2026-12-12):** the main host is now `feed.shuns.fyi` (`APP_URL`, Supabase site URL, GitHub variable `APP_URL`). `feed.shuns.site` stays bound until shuns.site lapses on 2027-01-07 and 308-redirects to `feed.shuns.fyi` through the account-level Cloudflare Bulk Redirect list `shuns_site_to_fyi`. The Supabase change was pushed with `npx supabase config push` on 2026-12-12. The ai-brain markers `<!-- feed.shuns.site:start/end -->` are identifiers other agents rely on and stay as they are.
+**Domain move (2026-12-12):** the main host is now `feed.shuns.fyi` (`APP_URL`, Supabase site URL, GitHub variable `APP_URL`). `feed.shuns.site` was dropped from `wrangler.jsonc` and `supabase/config.toml` on 2026-12-28, ahead of shuns.site lapsing on 2027-01-07; its Cloudflare Bulk Redirect list `shuns_site_to_fyi` can be deleted once the domain is gone. The Supabase change was pushed with `npx supabase config push` on 2026-12-12. The ai-brain markers `<!-- feed.shuns.site:start/end -->` are identifiers other agents rely on and stay as they are.
 
-**Current production setup (2026-10-23):** Worker `personal-feed` on the custom domain `feed.shuns.site` (moved from `www.shuns.site` on 2026-10-26; `www` and the apex now serve the separate portfolio site, repo `jason125457/shuns-site`) (declared in `wrangler.jsonc`), deployed with wrangler from a local checkout. Worker secrets: `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_EMAIL`. Supabase Auth `site_url`, redirect URLs, the 6-digit `otp_length`, and the magic-link email template (`supabase/templates/magic-link.html`, link plus code) are managed in `supabase/config.toml` (`npx supabase config push`).
+**Current production setup (2026-10-23):** Worker `personal-feed` on the custom domain `feed.shuns.fyi` (declared in `wrangler.jsonc`; the portfolio site is a separate repo, `jason125457/shuns-site`), deployed with wrangler from a local checkout. Worker secrets: `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_EMAIL`. Supabase Auth `site_url`, redirect URLs, the 6-digit `otp_length`, and the magic-link email template (`supabase/templates/magic-link.html`, link plus code) are managed in `supabase/config.toml` (`npx supabase config push`).
 
-**Automatic deploys:** `.github/workflows/deploy.yml` runs lint, typecheck, and tests, then builds and deploys on every push to `main`. It needs the repository secret `CLOUDFLARE_API_TOKEN` (created from the "Edit Cloudflare Workers" token template, scoped to this account and the `shuns.site` zone) and the variable `CLOUDFLARE_ACCOUNT_ID`.
+**Automatic deploys:** `.github/workflows/deploy.yml` runs lint, typecheck, and tests, then builds and deploys on every push to `main`. It needs the repository secret `CLOUDFLARE_API_TOKEN` (created from the "Edit Cloudflare Workers" token template, scoped to this account; it must include the `shuns.fyi` zone) and the variable `CLOUDFLARE_ACCOUNT_ID`.
 
 To redeploy manually from a local checkout instead, build with only the public Supabase values in the environment, so no server secret from `.env.local` can be bundled:
 
@@ -137,7 +137,7 @@ Rotating the token: run `wrangler secret put INBOX_TOKEN` again and paste the ne
 
 ### Threads render reader (P2)
 
-The reader runs on your own Debian host (separate repository) and only calls out to `GET /api/inbox/pending` and `POST /api/inbox/:id/content`.
+Since 2026-12-15 the reader is Muse (a cloud agent, every two hours); the Debian `threads-reader` is retired. How it runs, how to stop it and how to go back are in the private ai-brain repo, `projects/feed-reader-brief.md`. It only calls out to `GET /api/inbox/pending` and `POST /api/inbox/:id/content`.
 
 1. Create another long random token, **different from `INBOX_TOKEN`** (the endpoints answer 503 when they match or when it is missing), and store it yourself:
 
@@ -145,7 +145,7 @@ The reader runs on your own Debian host (separate repository) and only calls out
    npx wrangler secret put READER_TOKEN
    ```
 
-2. On the reader host, put the same value in `/etc/threads-reader.env` (root, mode 600) yourself, run the reader once by hand, then enable its timer.
+2. Put the same value in Muse's secure connection for the reader yourself. Never paste it into a chat or a file.
 3. Check: a Threads link shared from the phone becomes a card with comment highlights a few minutes after the reader's next run.
 
 ## 6. Verify
